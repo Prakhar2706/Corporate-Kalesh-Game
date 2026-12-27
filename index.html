@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corporate Kalesh 0.4</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="labels"></div>
+<div id="fatal"></div>
+
+<div id="menu" class="show">
+  <div>
+    <h1 class="logo">CORPORATE<br><span>KALESH</span></h1>
+    <p>Four floors. Twenty-four coworkers. One missing CTA button. Roam the office, deliver chai without spilling it, break up fights and survive until EOD.</p>
+    <button id="btnContinue">▶ Continue Game</button>
+    <button id="btnStart">★ Start New Game</button>
+    <button data-open="settings">⚙ Settings</button>
+    <button data-open="controls">⌨ Controls</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="mission" class="card"><div class="eyebrow" id="mName"></div><b id="obj"></b><span id="sub"></span></div>
+  <div id="floor" class="card"></div>
+  <div id="right">
+    <div id="stats" class="card">
+      <div>⚡ Energy <span id="energy"></span></div><div class="bar"><i id="energyBar"></i></div>
+      <div>🔥 Kalesh <span id="kalesh"></span></div><div class="bar"><i id="kaleshBar"></i></div>
+      <div>⭐ Reputation <span id="rep"></span></div>
+      <div>🤝 Network <span id="network"></span></div>
+      <div>💰 Money <span id="money"></span></div>
+    </div>
+    <div id="mapBox" class="card"><canvas id="map" width="200" height="200"></canvas></div>
+    <div class="row-btns"><button id="btnDir">Tab · People</button><button id="btnPause">Esc · Pause</button></div>
+  </div>
+  <div id="way"></div>
+  <div id="event" class="card"><b id="evTitle"></b><span id="evHint"></span></div>
+  <div id="liftInfo" class="card"></div>
+  <div id="prompt" class="card"></div>
+  <div id="job" class="card"><span id="jobText"></span></div>
+</div>
+<div id="toast"></div>
+<div id="dialogue" class="card"><div id="speaker"></div><div id="line"></div><div id="choices"></div></div>
+
+<div class="overlay" id="liftPanel"><div class="sheet card">
+  <h2>🛗 Select floor</h2>
+  <button data-floor="3">4 · Floor 3 — Sales &amp; Leadership</button>
+  <button data-floor="2">3 · Floor 2 — Engineering &amp; QA</button>
+  <button data-floor="1">2 · Floor 1 — Marketing &amp; MarTech</button>
+  <button data-floor="0">1 · Ground — Reception &amp; Cafeteria</button>
+  <button data-close>Esc · Cancel</button>
+</div></div>
+<div class="overlay" id="pausePanel"><div class="sheet card">
+  <h2>Paused</h2><p id="pauseStats"></p>
+  <button data-close>Resume</button><button data-open="settings">Settings</button><button data-open="controls">Controls</button><button id="btnMenu">Save &amp; return to menu</button>
+</div></div>
+<div class="overlay" id="settingsPanel"><div class="sheet card">
+  <h2>Settings</h2>
+  <label>Music <input type="range" id="sMusic" min="0" max="100" value="25"></label>
+  <label>Sound effects <input type="range" id="sSfx" min="0" max="100" value="60"></label>
+  <label>Mouse sensitivity <input type="range" id="sSens" min="30" max="250" value="100"></label>
+  <label>Camera distance <input type="range" id="sDist" min="3" max="11" step=".5" value="6.5"></label>
+  <label>Shadows <input type="checkbox" id="sShadow" checked></label>
+  <button data-close>Done</button>
+</div></div>
+<div class="overlay" id="controlsPanel"><div class="sheet card">
+  <h2>Controls</h2>
+  <table>
+    <tr><td><b>W A S D</b> / arrows</td><td>Move</td></tr>
+    <tr><td><b>Mouse</b></td><td>Click to lock and look (or drag)</td></tr>
+    <tr><td><b>Wheel</b></td><td>Camera distance</td></tr>
+    <tr><td><b>Shift</b></td><td>Sprint (uses energy)</td></tr>
+    <tr><td><b>Space</b></td><td>Jump</td></tr>
+    <tr><td><b>E</b></td><td>Interact / talk / sit</td></tr>
+    <tr><td><b>Q</b></td><td>Call lift · floor buttons inside</td></tr>
+    <tr><td><b>1–4</b></td><td>Pick a floor or a reply</td></tr>
+    <tr><td><b>Tab</b></td><td>Employee directory</td></tr>
+    <tr><td><b>Esc</b></td><td>Pause / close</td></tr>
+  </table>
+  <button data-close>Back</button>
+</div></div>
+<div class="overlay" id="directoryPanel"><div class="sheet card"><h2>Employee directory</h2><p id="dirNote"></p><div id="dirList"></div><button data-close>Close</button></div></div>
+<div class="overlay" id="shopPanel"><div class="sheet card"><h2>Manish’s Admin Store</h2><p id="shopMoney"></p><div id="shopList"></div><button data-close>Close</button></div></div>
+<div class="overlay" id="completePanel"><div class="sheet card"><div class="eyebrow">MISSION COMPLETE</div><h2 id="endTitle"></h2><p id="endText"></p><p><b id="endReward"></b></p><button data-close>Keep roaming</button></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

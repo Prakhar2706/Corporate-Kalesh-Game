@@ -1,0 +1,1 @@
+{"name":"corporate-kalesh","version":"0.4.0","private":true,"scripts":{"start":"python -m http.server 8000"}}

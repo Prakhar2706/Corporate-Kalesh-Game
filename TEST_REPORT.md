@@ -1,0 +1,36 @@
+# Test report — v0.4
+
+**Environment:** Linux, headless Google Chrome, software WebGL (no GPU), Python http.server.
+**Method:** automated scripts in `tests/`. Keys are real browser key presses; the walking bot steers by setting the camera angle. Where noted, the script places the player or sets state to reach a case quickly.
+
+**Result on final code: 78 of 78 automated checks passed** (`playtest.py` 43, `worldtest.py` 35).
+
+## Passed
+| Area | Covered |
+|---|---|
+| Player | W A S D directions, sprint speed and energy drain, jump, wall and desk collision, mouse drag rotation, pause and resume |
+| Lift | All eight trips in your brief, six back-to-back trips, walking out after arrival, stepping out while doors close, doors staying open on a player in the doorway |
+| Mission | All nine steps played on foot in one run, with diplomatic ending, reward and completion screen. Other three endings and the reputation lock: state set by script |
+| Incidents | All 14 triggered and resolved; escort through the lift; ignored printer case; scheduler starting one by itself. Player mostly placed next to the target by script |
+| Delivery | Accept, pick up, hand over, payment, spill on sprint |
+| Interaction | 30 fixed objects, 79 seats (sit and stand), a room door |
+| NPCs | All 24 open their own dialogue; all 24 moved during a 60-second watch; none seen inside furniture or walls |
+| UI / save | Directory tracking, store purchase, settings, controls, return to menu, continue, new game |
+| Browser | No JavaScript errors, no missing files, no requests outside localhost |
+
+## Found and fixed during testing
+- A sign blocked the camera at spawn.
+- Dialogue box covered the characters; hanging signs read mirrored from behind.
+- A delivery started while every coworker was busy crashed the HUD.
+- One run failed at mission step 3, probably because Rahul moved as the bot pressed E. Mission targets now wait when you are close; later runs passed.
+
+## Failed
+None outstanding in the automated checks.
+
+## NOT tested
+- **Frame rate on a real computer.** Software rendering gave about 7 fps, which says nothing about a GPU. Performance is unverified.
+- **A human playing it.** Feel, difficulty, humour and camera comfort are untested.
+- Sound (not listened to).
+- Pointer-lock mouse look (only drag was tested).
+- Camera collision as a separate check.
+- Edge, Firefox, Safari, Windows, macOS.
