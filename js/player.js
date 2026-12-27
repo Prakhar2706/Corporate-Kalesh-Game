@@ -19,22 +19,26 @@ export class Player {
       iz = (input.down('KeyW', 'ArrowUp') ? 1 : 0) - (input.down('KeyS', 'ArrowDown') ? 1 : 0);
       ix = (input.down('KeyD', 'ArrowRight') ? 1 : 0) - (input.down('KeyA', 'ArrowLeft') ? 1 : 0);
     }
+    const stick = input.stick;
+    if (input.enabled && (stick.x || stick.y)) { ix = stick.x; iz = -stick.y; }
+    const riding = game.fun.riding;
     if (this.seat) {
       if (ix || iz || (input.enabled && input.down('Space'))) this.stand();
       else { st.energy = Math.min(100, st.energy + 9 * dt); animate(this.char, dt, 'sit'); return; }
     }
     const moving = !!(ix || iz);
     if (st.energy <= 0) this.tired = true; if (st.energy > 18) this.tired = false;
-    const sprint = moving && input.down('ShiftLeft', 'ShiftRight') && !this.tired;
-    const max = sprint ? (st.shoes ? 9.6 : 8) : (st.energy < 15 ? 3 : 4.4);
+    const sprint = moving && (input.down('ShiftLeft', 'ShiftRight') || input.runToggle || stick.run) && !this.tired;
+    let max = sprint ? (st.shoes ? 9.6 : 8) : (st.energy < 15 ? 3 : 4.4);
+    if (riding) max = sprint ? 12.5 : 9;
     let tx = 0, tz = 0;
     if (moving) {
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), l = Math.hypot(ix, iz);
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), l = Math.max(1, Math.hypot(ix, iz));
       tx = (fx * iz - fz * ix) / l * max; tz = (fz * iz + fx * ix) / l * max;
     }
-    const k = 1 - Math.exp(-(moving ? 11 : 14) * dt);
+    const k = 1 - Math.exp(-(riding ? (moving ? 2.6 : 1.3) : moving ? 11 : 14) * dt);
     this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
-    if (input.enabled && input.pressed('Space') && this.y <= this.ground + .02) { this.vy = 6.2; game.audio.sfx('jump'); }
+    if (!riding && input.enabled && input.pressed('Space') && this.y <= this.ground + .02) { this.vy = 6.2; game.audio.sfx('jump'); }
     this.vy -= 17 * dt; this.y += this.vy * dt;
 
     let x = this.x, z = this.z;
@@ -48,7 +52,7 @@ export class Player {
           if (d < .66 && d > .001) {
             const imp = Math.hypot(this.vx, this.vz);
             x += dx / d * (.66 - d); z += dz / d * (.66 - d);
-            if (imp > 5.5) game.bump(n);
+            if (imp > (riding ? 4 : 5.5)) game.bump(n);
           }
         }
       }
@@ -72,7 +76,7 @@ export class Player {
     this.sprinting = sprint && moved > 5;
     this.emoteT -= dt;
     const airborne = this.y > this.ground + .04;
-    const pose = airborne ? 'jump' : moved > .5 ? (game.carrying ? 'carry' : moved > 5.5 ? 'run' : 'walk') : this.emoteT > 0 ? this.emote : game.talking ? 'talk' : game.carrying ? 'carry' : 'idle';
+    const pose = riding ? 'sit' : airborne ? 'jump' : moved > .5 ? (game.carrying ? 'carry' : moved > 5.5 ? 'run' : 'walk') : this.emoteT > 0 ? this.emote : game.talking ? 'talk' : game.carrying ? 'carry' : 'idle';
     animate(this.char, dt, pose, moved, st.energy < 15 ? 'sad' : '');
   }
 }

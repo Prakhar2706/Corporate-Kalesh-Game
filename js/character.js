@@ -108,6 +108,9 @@ export function animate(c, dt, pose, speed = 0, mood = '') {
     brow = -.4; browY = .19; mw = .14; mh = .16; headY = Math.sin(t * 10) * .3;
   } else if (pose === 'surprised') {
     A[0] = [-.5, 0, -.5]; A[1] = [-.5, 0, .5]; browY = .2; mw = .11; mh = .13; lean = -.08; eye = 1.3;
+  } else if (pose === 'dance') {
+    const s = Math.sin(t * 9); A[0] = [0, 0, -2.3 - s * .5]; A[1] = [0, 0, 2.3 - s * .5]; E[0] = E[1] = -.8 + s * .4;
+    bodyY = Math.abs(s) * .12; headZ = s * .2; L[0] = Math.max(0, s) * -.5; L[1] = Math.max(0, -s) * -.5; K[0] = Math.max(0, s); K[1] = Math.max(0, -s); mw = .2; mh = .1;
   } else if (pose === 'wave') {
     A[1] = [0, 0, 2.5 + Math.sin(t * 8) * .35]; mw = .18; mh = .07;
   } else {

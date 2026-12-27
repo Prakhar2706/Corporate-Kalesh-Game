@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Corporate Kalesh 0.4</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Corporate Kalesh 0.5</title>
 <link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,7 +15,7 @@
 <div id="menu" class="show">
   <div>
     <h1 class="logo">CORPORATE<br><span>KALESH</span></h1>
-    <p>Four floors. Twenty-four coworkers. One missing CTA button. Roam the office, deliver chai without spilling it, break up fights and survive until EOD.</p>
+    <p>Four floors. Twenty-four coworkers who talk back. Throw paper balls, race office chairs, win roast battles, dodge HR and find the missing CTA. Sound on!</p>
     <button id="btnContinue">▶ Continue Game</button>
     <button id="btnStart">★ Start New Game</button>
     <button data-open="settings">⚙ Settings</button>
@@ -38,13 +38,19 @@
     <div class="row-btns"><button id="btnDir">Tab · People</button><button id="btnPause">Esc · Pause</button></div>
   </div>
   <div id="way"></div>
+  <div id="wanted" class="card"></div>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="pad">
+    <button data-key="KeyF">🧻<small>Throw</small></button><button data-key="KeyR">🪑<small>Chair</small></button><button data-key="KeyB">💃<small>Dance</small></button>
+    <button data-key="KeyQ">🛗<small>Lift</small></button><button id="btnRun">🏃<small>Run</small></button><button data-key="Space">⤴<small>Jump</small></button>
+  </div>
   <div id="event" class="card"><b id="evTitle"></b><span id="evHint"></span></div>
   <div id="liftInfo" class="card"></div>
   <div id="prompt" class="card"></div>
   <div id="job" class="card"><span id="jobText"></span></div>
 </div>
 <div id="toast"></div>
-<div id="dialogue" class="card"><div id="speaker"></div><div id="line"></div><div id="choices"></div></div>
+<div id="dialogue" class="card"><div id="speaker"></div><div id="timer" class="bar"><i></i></div><div id="line"></div><div id="choices"></div></div>
 
 <div class="overlay" id="liftPanel"><div class="sheet card">
   <h2>🛗 Select floor</h2>
@@ -60,6 +66,7 @@
 </div></div>
 <div class="overlay" id="settingsPanel"><div class="sheet card">
   <h2>Settings</h2>
+  <label>Character voices <input type="range" id="sVoice" min="0" max="100" value="100"></label>
   <label>Music <input type="range" id="sMusic" min="0" max="100" value="25"></label>
   <label>Sound effects <input type="range" id="sSfx" min="0" max="100" value="60"></label>
   <label>Mouse sensitivity <input type="range" id="sSens" min="30" max="250" value="100"></label>
@@ -78,6 +85,10 @@
     <tr><td><b>E</b></td><td>Interact / talk / sit</td></tr>
     <tr><td><b>Q</b></td><td>Call lift · floor buttons inside</td></tr>
     <tr><td><b>1–4</b></td><td>Pick a floor or a reply</td></tr>
+    <tr><td><b>F</b></td><td>Throw paper ball</td></tr>
+    <tr><td><b>R</b></td><td>Ride / leave office chair</td></tr>
+    <tr><td><b>B</b></td><td>Dance</td></tr>
+    <tr><td><b>Phone</b></td><td>Left thumb moves (push far to run), right side drags the camera, buttons for the rest</td></tr>
     <tr><td><b>Tab</b></td><td>Employee directory</td></tr>
     <tr><td><b>Esc</b></td><td>Pause / close</td></tr>
   </table>

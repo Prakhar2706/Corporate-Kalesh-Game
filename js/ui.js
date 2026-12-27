@@ -14,25 +14,29 @@ export class UI {
     document.querySelectorAll('#liftPanel [data-floor]').forEach(b => b.onclick = () => this.chooseFloor(+b.dataset.floor));
   }
   // --- dialogue ---
-  dialogue(npc, speaker, text, choices) {
+  dialogue(npc, speaker, text, choices, limit = 0) {
     const g = this.game;
     this.close(); g.talking = npc || true; this.choices = choices; this.openedAt = performance.now();
     if (!npc) g.talking = { x: g.player.x + Math.sin(g.player.char.root.r[1]) * 1.6, z: g.player.z + Math.cos(g.player.char.root.r[1]) * 1.6, object: true };
     $('#speaker').textContent = speaker; $('#line').textContent = text;
+    this.limit = this.left = limit; $('#timer').style.display = limit ? 'block' : 'none';
+    const voiceOf = npc?.id ? npc : g.npcs.find(n => speaker.toUpperCase().startsWith(n.name.toUpperCase() + ' '));
+    if (!/CHECKLIST|BOARD|THREAD|PRINTER/.test(speaker)) g.voice.say(voiceOf || null, text, g.voice.who === 'you'); else g.voice.say(null, text);
+    input_release(g);
     const box = $('#choices'); box.innerHTML = '';
     choices.forEach((c, i) => {
       const b = el('button', '', `${i + 1}. ${c.label}`);
       if (c.lock) { b.disabled = true; b.textContent += `  🔒 ${c.lock}`; }
-      b.onclick = () => this.choose(i);
+      b.onclick = () => { if (performance.now() - this.openedAt > 250) this.choose(i); };
       box.appendChild(b);
     });
     $('#dialogue').classList.add('show'); g.releaseMouse(); g.audio.sfx('click');
   }
   choose(i) {
     const c = this.choices[i]; if (!c || c.lock) return;
-    this.endDialogue(); c.run && c.run();
+    this.endDialogue(); this.game.voice.say('you', c.label); c.run && c.run();
   }
-  endDialogue() { $('#dialogue').classList.remove('show'); this.game.talking = null; this.choices = []; }
+  endDialogue() { this.game.voice.stop(); this.game.fun.roast && (this.limit = 0); $('#dialogue').classList.remove('show'); this.game.talking = null; this.choices = []; }
   // --- panels ---
   open(name) {
     const g = this.game;
@@ -44,7 +48,7 @@ export class UI {
     if (name === 'lift') document.querySelectorAll('#liftPanel [data-floor]').forEach(b => b.classList.toggle('here', +b.dataset.floor === g.floor));
     if (name === 'pause') $('#pauseStats').textContent = `Incidents handled: ${g.events.count} · Mission: ${g.missions.done ? 'complete (' + g.missions.ending + ')' : 'step ' + (g.missions.step + 1) + ' of 9'}`;
   }
-  close() { if (this.panel) $(`#${this.panel}Panel`).classList.remove('show'); this.panel = ''; }
+  close() { this.game.input.releaseTouch?.(); if (this.panel) $(`#${this.panel}Panel`).classList.remove('show'); this.panel = ''; }
   chooseFloor(i) { this.close(); this.game.lift.select(i); }
   directory() {
     const g = this.game, box = $('#dirList'); box.innerHTML = '';
@@ -80,6 +84,13 @@ export class UI {
   update(dt) {
     const g = this.game, s = g.stats;
     if ((this.toastT -= dt) <= 0) $('#toast').classList.remove('show');
+    if (g.talking && this.limit) {
+      this.left -= dt; $('#timer i').style.width = `${Math.max(0, this.left / this.limit * 100)}%`;
+      if (this.left <= 0) { this.limit = 0; this.endDialogue(); g.fun.next(0); }
+    }
+    document.body.classList.toggle('busy', !!(g.talking || this.panel));
+    const stars = Math.ceil(g.fun.heat - .05);
+    $('#wanted').classList.toggle('show', stars > 0); set('#wanted', 'HR WANTED ' + '★'.repeat(Math.max(0, stars)) + '☆'.repeat(Math.max(0, 3 - stars)));
     const [title, sub] = g.missions.objective();
     set('#mName', g.missions.done ? 'MISSION 1 COMPLETE' : 'MISSION 1 · THE MISSING CTA'); set('#obj', title); set('#sub', sub);
     set('#energy', Math.round(s.energy)); $('#energyBar').style.width = s.energy + '%';
@@ -94,10 +105,10 @@ export class UI {
     if (j) set('#jobText', `📦 ${j.item.name} → ${j.to.name} · ${j.picked ? 'condition ' + Math.ceil(j.stab) + '%' : 'go pick up'} · ${Math.ceil(j.left)}s`);
     const prompt = g.interaction;
     $('#prompt').classList.toggle('show', !!prompt && !g.talking && !this.panel);
-    if (prompt) set('#prompt', `${prompt.key || 'E'}  ·  ${prompt.label}`);
+    if (prompt) set('#prompt', `${g.touch ? 'TAP' : prompt.key || 'E'}  ·  ${prompt.label}`);
     const lift = g.lift, inCar = lift.inside();
     $('#liftInfo').classList.toggle('show', inCar || lift.state === 'travel');
-    set('#liftInfo', lift.state === 'travel' ? `Going ${lift.target > lift.from ? '▲' : '▼'}  Floor ${lift.shown} → ${lift.target}` : lift.state === 'closing' ? `Doors closing → Floor ${lift.target}` : 'Inside lift · press Q for floor buttons, or walk out');
+    set('#liftInfo', lift.state === 'travel' ? `Going ${lift.target > lift.from ? '▲' : '▼'}  Floor ${lift.shown} → ${lift.target}` : lift.state === 'closing' ? `Doors closing → Floor ${lift.target}` : `Inside lift · ${g.touch ? 'tap LIFT' : 'press Q'} for floor buttons, or walk out`);
     this.world(dt);
     if ((this.mapT -= dt) <= 0) { this.mapT = .1; this.minimap(); }
   }
@@ -152,4 +163,5 @@ export class UI {
     q.save(); q.translate(X(p.x), Z(p.z)); q.rotate(-a); q.fillStyle = '#fff'; q.beginPath(); q.moveTo(0, 8); q.lineTo(-5, -5); q.lineTo(5, -5); q.fill(); q.restore();
   }
 }
+function input_release(g) { g.input.releaseTouch?.(); }
 function set(s, v) { const e = $(s); if (e.textContent !== String(v)) e.textContent = v; }

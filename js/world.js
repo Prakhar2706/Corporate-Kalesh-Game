@@ -233,6 +233,9 @@ function ground(f) {
   f.seat('meet0a', -18, -4.8, 0, -18, -5.8); f.seat('meet0b', -15, -1.2, Math.PI, -15, -.1);
   f.obj('board0', -20.6, -3, 'Read whiteboard', 'whiteboard', { r: 1.8 });
   f.box(0xffffff, -20.85, 1.7, -3, .1, 1.3, 3);
+  // delivery gig board and chair race desk
+  f.block(0xff7a3d, -3.5, 4, 1.8, 2.2, .25); f.sign('DELIVERY GIGS\nrun it. don’t spill it.', -3.5, 1.45, 4.15, 1.7, 1.2);
+  f.block(0x1d2b45, 4, 4, 1.6, 2.1, .25); f.sign('CHAIR RACE\nGrand Prix', 4, 1.4, 4.15, 1.5, 1.1, 0, '#1d2b45', '#ffd166');
   // notice board
   f.block(0x8a5a3c, 3.5, -5, 2.4, 2.4, .25); f.sign('NOTICE BOARD\nFun Friday cancelled.\nFun will resume Q4.', 3.5, 1.5, -4.85, 2.2, 1.6);
   f.obj('notice', 3.5, -4.6, 'Read notice board', 'notice');

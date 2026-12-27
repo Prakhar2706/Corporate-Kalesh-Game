@@ -15,8 +15,6 @@ export class Jobs {
     this.node = new Node('box', 0xffffff, [0, .28, .55], [.4, .3, .3]); this.node.visible = false;
     game.player.char.root.add(this.node);
     game.floors[0].obj('gigs', -3.5, 4.5, 'Delivery gig board', 'gigs', { r: 2.2 });
-    const f = game.floors[0];
-    f.block(0xff7a3d, -3.5, 4, 1.8, 2.2, .25); f.sign('DELIVERY GIGS\nrun it. don’t spill it.', -3.5, 1.45, 4.15, 1.7, 1.2);
   }
   get carrying() { return !!(this.job && this.job.picked); }
   start() {

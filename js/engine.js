@@ -186,7 +186,7 @@ export class Renderer {
     return { mesh, t };
   }
   resize() {
-    const r = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
+    const r = Math.min(devicePixelRatio || 1, this.maxRatio || 1.5), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
   }
   collect(node, parent, out) {
@@ -210,7 +210,7 @@ export class Renderer {
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(...this.sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.vp = M4.mul(M4.persp(.95, this.canvas.width / this.canvas.height, .1, 160), M4.look(eye, target));
+    this.vp = M4.mul(M4.persp(this.canvas.width < this.canvas.height ? 1.18 : .95, this.canvas.width / this.canvas.height, .1, 160), M4.look(eye, target));
     const P = this.main; gl.useProgram(P.p);
     gl.uniformMatrix4fv(P.u.uVP, false, this.vp); gl.uniformMatrix4fv(P.u.uL, false, light);
     gl.uniform3fv(P.u.uEye, eye); gl.uniform3fv(P.u.uSky, this.sky); gl.uniform3fv(P.u.uSun, this.sun);

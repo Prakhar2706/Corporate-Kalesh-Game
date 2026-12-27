@@ -1,3 +1,21 @@
+# Test report — v0.5
+
+**Environment:** Linux, headless Google Chrome, software WebGL (no GPU). Run: `python tests/playtest.py`, `tests/worldtest.py`, `tests/funtest.py`.
+
+**Final code: 106 of 106 automated checks passed** (playtest 43, worldtest 35, funtest 28).
+
+## New in 0.5 and covered by funtest
+Spoken lines call the speech engine with a per-gender voice (stand-in engine; no real audio), distinct goodbyes, roast battle and its timer, paper ball hit, wanted chase and fine, chair ride, chair race (positions set by script), dance, meltdown, and emulated phone touch in landscape and portrait (joystick + camera drag together, buttons, tap to interact and reply).
+
+## Bug found and fixed
+The delivery gig board was an invisible obstacle in 0.4.
+
+## NOT tested
+Real voices and how Hinglish sounds, a real phone (iPhone or Android), frame rate on real hardware, a human playing for fun and difficulty, the live GitHub Pages site after this update.
+
+---
+The 0.4 report follows.
+
 # Test report — v0.4
 
 **Environment:** Linux, headless Google Chrome, software WebGL (no GPU), Python http.server.

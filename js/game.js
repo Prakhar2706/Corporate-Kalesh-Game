@@ -9,6 +9,9 @@ import { Events } from './events.js';
 import { Jobs } from './jobs.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
+import { Voice } from './voice.js';
+import { Mischief } from './mischief.js';
+import { BANTER, BUMPS } from './banter.js';
 
 export const SAVE_KEY = 'corporate-kalesh-v04';
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -20,7 +23,7 @@ export class Game {
     this.audio = new Sound(); this.npcs = createNPCs(this.floors); this.player = new Player(); this.camera = new Camera();
     this.player.place(0, 12, Math.PI);
     this.talking = null; this.paused = true; this.started = false; this.interaction = null; this.tracked = null; this.lineNo = {}; this.cool = {};
-    this.lift = new Elevator(this); this.missions = new Missions(this); this.jobs = new Jobs(this); this.events = new Events(this); this.ui = new UI(this);
+    this.voice = new Voice(this.audio); this.fun = new Mischief(this); this.lift = new Elevator(this); this.missions = new Missions(this); this.jobs = new Jobs(this); this.events = new Events(this); this.ui = new UI(this);
     // people coming in from the parking lot
     this.visitors = [0x6b7fd1, 0x7fbf9a, 0xd18f6b].map((shirt, i) => {
       const n = new this.npcs[0].constructor({ id: 'v' + i, name: 'Visitor', role: 'Visitor', dept: '', floor: 0, spots: [[0, 25]], look: { shirt, style: ['short', 'long', 'curly'][i] }, lines: [] }, null, i);
@@ -84,7 +87,7 @@ export class Game {
     const now = performance.now();
     if ((this.cool[n.id] || 0) > now) return;
     this.cool[n.id] = now + 2500;
-    this.audio.sfx('bump'); n.say(pick(['Arre! Andha hai kya?', 'Meri chai!', 'HR ko bolun?', 'Itni jaldi kis baat ki?', 'Sprint planning idhar nahi!']), 2.5);
+    this.audio.sfx('bump'); n.say(pick(BUMPS), 2.5); if (this.fun.riding) this.fun.wanted(.7);
     n.mood = 'angry'; setTimeout(() => { if (!n.override) n.mood = ''; }, 2500);
     this.stats.kalesh = Math.min(100, this.stats.kalesh + 2); this.jobs.spill(25);
   }
@@ -101,6 +104,7 @@ export class Game {
     const p = this.player, floor = this.floors[this.floor], lift = this.lift;
     if (p.seat) return /^(cafe|lounge|bean|nap|vip|bench|war|conf|meet|reception|security)/.test(p.seat.id)
       ? { label: 'Stand up', run: () => p.stand() } : { label: 'Use computer (move to stand up)', run: () => this.computer() };
+    if (this.fun.riding && !lift.inside()) { const o = floor.objects.find(o => o.id === 'race' && Math.hypot(o.x - p.x, o.z - p.z) < 2.4); if (!o) return { label: 'Get off the chair', run: () => this.fun.toggleChair() }; }
     if (lift.inside()) return { label: 'Floor buttons', key: 'Q', run: () => this.ui.open('lift') };
     let best = null, score = 1e9;
     const consider = (d, max, prio, label, run) => { const s = d - prio; if (d <= max && s < score) { score = s; best = { label, run }; } };
@@ -128,24 +132,38 @@ export class Game {
     if (!this.missions.done && this.missions.onTalk(n)) return;
     if (this.jobs.onTalk(n)) return;
     if (n.lines.length === 0) return;
-    const i = this.lineNo[n.id] = ((this.lineNo[n.id] ?? -1) + 1);
-    const [text, ...choices] = n.lines[i % n.lines.length];
-    const fresh = i < n.lines.length;  // rewards only the first time you hear a line
-    let line = text;
-    if (i >= n.lines.length) line = `(Phir se) ${text}`;
-    if (n.rel <= -15) line = `*${n.name} is still annoyed with you* ${line}`;
+    this.chat(n);
+  }
+  // A conversation: an opener that reacts to what is going on, two replies, then a goodbye unique to that person.
+  chat(n) {
+    const who = `${n.name.toUpperCase()} · ${n.role}`, extra = BANTER[n.id];
     if (n.id === 'ashish' && this.stats.rep >= 65 && !this.bonus) {
-      this.ui.dialogue(n, 'ASHISH · Director', 'Tumhara naam sun raha hoon. Achha wala. Ye lo spot award — kisi ko batana mat, sabko dena padega.', [{ label: 'Thank you, sir!', run: () => { this.bonus = true; this.change({ money: 300 }); } }]);
+      this.ui.dialogue(n, who, 'Tumhara naam sun raha hoon. Achha wala. Ye lo spot award. Kisi ko batana mat, sabko dena padega.', [{ label: 'Thank you, sir!', run: () => { this.bonus = true; this.change({ money: 300 }); } }]);
       return;
     }
-    this.ui.dialogue(n, `${n.name.toUpperCase()} · ${n.role}`, line, choices.map(([label, reply, fx]) => ({
+    const all = [...extra.lines, ...n.lines];
+    const i = this.lineNo[n.id] = (this.lineNo[n.id] ?? -1) + 1;
+    const [text, ...replies] = all[i % all.length], fresh = i < all.length;
+    let opener = '';
+    if (n.rel <= -15) opener = pick(['Tum? Phir se? ', 'HR ne kaha tha tumse baat na karun. Par suno. ']);
+    else if (n.rel >= 20) opener = pick(['Aa gaya mera favourite! ', 'Tujhe hi yaad kar raha tha office. ']);
+    else if (this.stats.kalesh >= 70) opener = pick(['Office mein aag lagi hai, phir bhi suno. ', 'Dheere bolo, sab lad rahe hain. ']);
+    else if (this.fun.heat > .5) opener = 'Suna hai HR tumhe dhoondh rahi hai. Khair. ';
+    else if (this.fun.riding) opener = 'Chair se utro, Schumacher. ';
+    const choices = replies.filter(r => r[1] !== '__shop__').map(([label, reply, fx]) => ({
       label, run: () => {
-        if (reply === '__shop__') return this.ui.open('shop');
         if (fresh) this.change(fx, n);
-        this.ui.dialogue(n, `${n.name.toUpperCase()} · ${n.role}`, reply, [{ label: 'Chalo, phir milte hain.', run: () => {} }]);
+        const [bye, parting] = extra.bye[i % extra.bye.length];
+        this.ui.dialogue(n, who, reply, [
+          { label: bye, run: () => { n.say(parting, 4); this.voice.say(n, parting, true); } },
+          { label: 'Aur sunao...', run: () => this.chat(n) }]);
       }
-    })));
+    }));
+    if (n.id === 'manish') choices.unshift({ label: '🛒 Admin store kholo', run: () => this.ui.open('shop') });
+    choices.push({ label: '🔥 Roast battle!', run: () => this.fun.roastBattle(n) });
+    this.ui.dialogue(n, who, opener + text, choices);
   }
+
   computer() {
     const lines = ['Inbox: 312 unread. You select all. You mark as read. Peace.', 'You open the timesheet and write “meetings” in all 8 boxes. Accurate.', 'Slack status set to “In a meeting”. Nobody will ever disturb you again.', 'You watch a training video at 2x. You have learned nothing at double speed.'];
     const ready = !(this.cool.pc > performance.now());
@@ -171,6 +189,7 @@ export class Game {
     switch (o.kind) {
       case 'door': { const d = this.floors[this.floor].doors.find(x => x.id === o.id); d.want = !d.want; this.audio.sfx('click'); break; }
       case 'gigs': this.jobs.start(); break;
+      case 'race': this.fun.startRace(); break;
       case 'chai': this.once('chai', 30, { energy: 20 }, 'Chai ready. Energy +20. The machine is now “under maintenance” for a bit.'); break;
       case 'vending': pay(40, 30, 'Chips! 60% air, 40% hope. Energy +30'); break;
       case 'canteen': this.ui.dialogue(null, 'CANTEEN BHAIYA', 'Kya chahiye? Samosa garam hai. Kal se.', [
@@ -188,7 +207,7 @@ export class Game {
       case 'printer': this.once('printer', 30, { kalesh: 2 }, 'PC LOAD LETTER. Nobody on Earth knows what it means.'); break;
       case 'build': this.once('build', 30, { network: 1 }, 'Build #4012: passing. Suspicious.'); break;
       case 'tt': emote('laugh', 2); this.once('tt', 30, { energy: -8, network: 1, rep: -1 }, 'You won 21–19. A manager saw you being happy.'); break;
-      case 'gong': emote('laugh', 2); this.audio.sfx('win'); this.camera.shake = .5;
+      case 'gong': this.fun.wanted(1); emote('laugh', 2); this.audio.sfx('win'); this.camera.shake = .5;
         for (const n of this.npcs) if (n.floor === this.floor) { n.say(pick(['DEAL CLOSED?!', 'Party!', 'Jhootha gong!']), 3); if (!n.override && !n.seat) { n.direct('pose', { pose: 'surprised' }); setTimeout(() => n.state === 'pose' && n.release(), 2000); } }
         this.once('gong', 45, { kalesh: 8 }, 'GONNNG! No deal was closed.'); break;
       case 'car': this.audio.sfx('horn'); this.once('horn', 20, { kalesh: 2 }, 'PEEEP. Deepak is writing your name down.'); break;
@@ -205,6 +224,9 @@ export class Game {
     if (ui.panel === 'lift') { for (let i = 0; i < 4; i++) if (input.pressed('Digit' + (i + 1), 'Numpad' + (i + 1))) ui.chooseFloor(i); if (input.pressed('KeyQ')) ui.close(); }
     else if (!this.talking && !ui.panel) {
       if (input.pressed('Tab')) ui.open('directory');
+      if (input.pressed('KeyF')) this.fun.throwBall();
+      if (input.pressed('KeyR') && !this.lift.moving) this.fun.toggleChair();
+      if (input.pressed('KeyB') && !this.fun.riding) this.fun.dance();
       if (input.pressed('KeyQ')) { if (this.lift.inside()) ui.open('lift'); else if (this.lift.near()) this.lift.call(); else ui.toast('Walk to the lift (north wall) to call it.'); }
       if (input.pressed('KeyE') && this.interaction) this.interaction.run();
     }
@@ -217,7 +239,8 @@ export class Game {
         if (v.state !== 'walk') { const to = v.route[v.leg++ % v.route.length]; v.go(this.floors[0], to[0], to[1], () => { if (Math.hypot(v.x - 4, v.z - 11) < 1) this.npc('deepak').say('ID card dikhao!', 3); }, 1.6); v.override = 'walk'; }
         if (this.floor === 0) v.update(dt, this); else v.update(dt, { ...this, floors: this.floors, floor: this.floor, player: this.player, npcs: [] });
       }
-      this.lift.update(dt); this.missions.update(dt); this.jobs.update(dt); this.events.update(dt);
+      this.speech();
+      this.lift.update(dt); this.fun.update(dt); this.missions.update(dt); this.jobs.update(dt); this.events.update(dt);
       for (const d of floor.doors) {
         const occupied = Math.hypot(this.player.x - d.x, this.player.z - d.z) < 1.4;
         const npcNear = this.npcs.some(n => n.floor === this.floor && n.state !== 'work' && Math.hypot(n.x - d.x, n.z - d.z) < 1.5);
@@ -231,12 +254,23 @@ export class Game {
     ui.update(this.paused ? 0 : dt);
     this.audio.music(this.stats.kalesh);
   }
+  // nearby speech bubbles are read aloud, and whoever is speaking moves their mouth
+  speech() {
+    const v = this.voice, p = this.player;
+    v.update();
+    for (const n of this.npcs) {
+      if (n.bubble && n.bubble !== n.spoken && !v.busy && !this.talking && n.floor === this.floor && Math.hypot(n.x - p.x, n.z - p.z) < 6) { v.say(n, n.bubble); n.spoken = n.bubble; }
+      if (!n.bubble) n.spoken = '';
+    }
+    const c = v.who === 'you' ? p.char : v.who?.char;
+    if (c && v.busy) c.mouth.s = [.15, .03 + Math.abs(Math.sin(performance.now() / 70)) * .11, .05];
+  }
   render(dt) {
     let eye, target;
     if (!this.started) { const t = performance.now() / 9000; eye = [Math.sin(t) * 24, 17, Math.cos(t) * 12 + 22]; target = [0, 1, 0]; }
     else [eye, target] = this.camera.update(dt, this);
     const floor = this.floors[this.floor];
-    const nodes = [this.player.char.root, ...floor.props, ...this.npcs.filter(n => n.floor === this.floor).map(n => n.char.root)];
+    const nodes = [this.player.char.root, ...floor.props, ...this.fun.nodes(), ...this.npcs.filter(n => n.floor === this.floor).map(n => n.char.root)];
     if (this.floor === 0) nodes.push(...this.visitors.map(v => v.char.root));
     this.renderer.render(floor.mesh, nodes, eye, target, [this.player.x, 0, this.player.z]);
   }
@@ -244,14 +278,14 @@ export class Game {
     if (!this.started) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({ stats: this.stats, step: this.missions.step, ending: this.missions.ending, floor: this.floor,
-        shirt: this.shirtColor || null, bonus: !!this.bonus, events: this.events.count, rel: Object.fromEntries(this.npcs.map(n => [n.id, n.rel])) }));
+        shirt: this.shirtColor || null, bonus: !!this.bonus, best: this.fun.best, events: this.events.count, rel: Object.fromEntries(this.npcs.map(n => [n.id, n.rel])) }));
     } catch { /* storage can be blocked; the game still runs */ }
   }
   load() {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (!d) return false;
       Object.assign(this.stats, d.stats); this.missions.step = d.step; this.missions.ending = d.ending; this.missions.apply();
-      this.floor = d.floor; this.events.count = d.events || 0; this.bonus = d.bonus; if (d.shirt) this.paint(d.shirt);
+      this.floor = d.floor; this.events.count = d.events || 0; this.bonus = d.bonus; this.fun.best = d.best || 0; if (d.shirt) this.paint(d.shirt);
       for (const n of this.npcs) n.rel = d.rel?.[n.id] || 0;
       if (d.step === 8) this.missions.stageFinale();
       this.player.place(0, d.floor === 0 ? 12 : -13.5, d.floor === 0 ? Math.PI : 0); this.camera.yaw = d.floor === 0 ? 0 : Math.PI;

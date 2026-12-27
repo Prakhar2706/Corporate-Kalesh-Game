@@ -59,7 +59,7 @@ with sync_playwright() as pw:
 
     # --- every incident (player placed next to the target by script, then real E and number keys)
     def reset(floor=0):
-        JS(f"(()=>{{const g=__game;if(g.events.current)g.events.end(true,'reset');g.ui.close();g.ui.endDialogue();g.jobs.cancel();g.player.stand();g.lift.state='closed';g.lift.open=0;g.floor={floor};g.player.place(0,-10);g.stats.energy=100;g.stats.money=500;g.stats.kalesh=40;for(const n of g.npcs){{n.release();n.floor=n.home;n.start(g.floors[n.floor])}}}})()"); pg.wait_for_timeout(200)
+        JS(f"(()=>{{const g=__game;if(g.events.current)g.events.end(true,'reset');g.ui.close();g.ui.endDialogue();g.jobs.cancel();g.player.stand();if(g.fun.riding)g.fun.toggleChair();g.fun.heat=0;g.fun.race=null;g.fun.gate.visible=false;g.lift.state='closed';g.lift.open=0;g.floor={floor};g.player.place(0,-10);g.stats.energy=100;g.stats.money=500;g.stats.kalesh=40;for(const n of g.npcs){{n.release();n.floor=n.home;n.start(g.floors[n.floor])}}}})()"); pg.wait_for_timeout(200)
     def trigger(i): return JS(f"__game.events.trigger('{i}')")
     def done(): return JS("__game.events.current===null")
     def near_npc(i):

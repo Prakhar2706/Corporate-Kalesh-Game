@@ -1,4 +1,10 @@
-# CORPORATE KALESH 0.4
+# CORPORATE KALESH 0.5
+
+## New in 0.5
+- Characters speak out loud (your browser's built-in voices; volume in Settings).
+- A separate conversation set and goodbyes for each of the 24 coworkers, plus timed roast battles.
+- Paper ball throwing (F), HR wanted stars, office chair riding (R) and Chair Grand Prix, dancing (B), total-office meltdown when Kalesh hits 100.
+- Touch controls for phones and tablets: left thumb moves (push far to run), right side drags the camera.
 
 ## Run
 1. Extract the ZIP.
@@ -46,7 +52,6 @@ Progress saves in your browser (Continue Game).
 ## Not in this build
 - Missions 2–5 (Friday escalation, appraisal, production, office politics). Some of their themes appear as short incidents.
 - Stairs; the lift is the only way between floors.
-- Touch / mobile controls (Version 0.2 had them).
-- Voice acting, imported 3D models. Characters and sound are generated in code.
+- Recorded voice acting, imported 3D models. Characters and sound are generated in code.
 - Camera cut-scenes, apart from dialogue framing and the lift view.
 - Three.js: this build uses its own small WebGL2 renderer, so it runs offline.
