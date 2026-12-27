@@ -1,4 +1,11 @@
-# CORPORATE KALESH 0.5
+# CORPORATE KALESH 0.6
+
+## New in 0.6
+- More natural voices: the game picks the most human voice your device has, barely changes its pitch, and gives Hindi voices Devanagari text. Choose and test voices in Settings.
+- Rebuilt characters: adult proportions, smooth bodies, proper faces, hair and hands, breathing and weight shifts.
+
+### Getting the best voices
+Voices come from your device, not from the game. Desktop: Microsoft Edge has the most natural ones (marked "Natural": Swara, Madhur, Neerja, Prabhat). Android: install the Hindi voice in Google speech services. iPhone: the browser may not offer enhanced voices.
 
 ## New in 0.5
 - Characters speak out loud (your browser's built-in voices; volume in Settings).

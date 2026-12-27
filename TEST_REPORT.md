@@ -1,3 +1,14 @@
+# Test report — v0.6
+
+**Final code: 110 of 110 automated checks passed** (playtest 43, worldtest 35, funtest 32), headless Chrome with software WebGL.
+
+New checks use stand-in voice lists: natural voices preferred by gender, Devanagari for Hindi voices, manual voice choice, pitch near normal. New character models were checked by screenshot.
+
+**NOT tested:** how any real voice sounds, a real phone, frame rate on real hardware (the new characters have more polygons; small details are skipped beyond 11 m), a human playing, the live site after this update.
+
+---
+The 0.5 report follows.
+
 # Test report — v0.5
 
 **Environment:** Linux, headless Google Chrome, software WebGL (no GPU). Run: `python tests/playtest.py`, `tests/worldtest.py`, `tests/funtest.py`.

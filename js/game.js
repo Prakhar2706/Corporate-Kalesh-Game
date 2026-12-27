@@ -263,7 +263,7 @@ export class Game {
       if (!n.bubble) n.spoken = '';
     }
     const c = v.who === 'you' ? p.char : v.who?.char;
-    if (c && v.busy) c.mouth.s = [.15, .03 + Math.abs(Math.sin(performance.now() / 70)) * .11, .05];
+    if (c && v.busy) c.mouth.s = [.085, .016 + Math.abs(Math.sin(performance.now() / 85) * Math.sin(performance.now() / 190)) * .065, .03];
   }
   render(dt) {
     let eye, target;

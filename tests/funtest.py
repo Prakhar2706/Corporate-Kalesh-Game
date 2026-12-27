@@ -24,6 +24,14 @@ with sync_playwright() as pw:
     check('NPC line is spoken with a female voice',said and said[0][1]=='Heera Female',str(said[:1]))
     key('1'); said=J("__said"); check('player reply and comeback are spoken',len(said)>=2,str(len(said)))
     goodbye=pg.locator('#choices button').first.inner_text(); key('Escape')
+    voices=J("""(async()=>{const {Voice}=await import('./js/voice.js');const said=[];
+      const list=[{name:'Microsoft Heera - English (India)',lang:'en-IN'},{name:'Microsoft Swara Online (Natural) - Hindi (India)',lang:'hi-IN'},{name:'Microsoft Madhur Online (Natural) - Hindi (India)',lang:'hi-IN'}];
+      const v=new Voice({tone(){}});v.prefs={};v.synth={getVoices:()=>list,cancel(){},speak:u=>said.push([u.text,u.voice.name,u.pitch])};
+      v.say({id:'riya'},'Arre yaar, client call hai.');v.say({id:'rahul'},'Arre yaar, client call hai.');v.choose('f',list[0].name);v.say({id:'riya'},'Arre yaar, client call hai.');v.choose('f','');return said})()""")
+    check('natural voices are preferred, by gender',voices[0][1].startswith('Microsoft Swara') and voices[1][1].startswith('Microsoft Madhur'),str([x[1] for x in voices]))
+    check('Hindi voice gets Devanagari, English words stay',voices[0][0]=='अरे यार, client call है.',voices[0][0])
+    check('chosen voice wins and reads Latin text',voices[2][1].startswith('Microsoft Heera') and voices[2][0].startswith('Arre'),str(voices[2]))
+    check('pitch stays near natural',all(.9<x[2]<1.1 for x in voices),str([x[2] for x in voices]))
     byes=set()
     for i in J("__game.npcs.map(n=>n.id)"):
         near(i); J(f"__game.talk(__game.npc('{i}'))"); w(350); key('1')

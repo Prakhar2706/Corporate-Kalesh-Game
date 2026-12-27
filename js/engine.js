@@ -66,12 +66,30 @@ function cylGeo(rt = .5, rb = .5, seg = 14) {
   }
   return v;
 }
-export const GEO = { box: boxGeo(), sphere: sphereGeo(), dome: sphereGeo(14, 6, Math.PI * .52), cyl: cylGeo(), cone: cylGeo(.04, .5) };
+// surface of revolution from [radius, height] pairs; gives soft torsos and tapered limbs
+function latheGeo(profile, seg = 16) {
+  const v = [];
+  const pt = (i, j) => {
+    const [r, y] = profile[j], a = profile[Math.max(0, j - 1)], b = profile[Math.min(profile.length - 1, j + 1)];
+    const ny = -(b[0] - a[0]) / ((b[1] - a[1]) || 1e-3), ph = i / seg * Math.PI * 2, l = Math.hypot(1, ny);
+    return [Math.cos(ph) * r, y, Math.sin(ph) * r, Math.cos(ph) / l, ny / l, Math.sin(ph) / l];
+  };
+  for (let j = 0; j < profile.length - 1; j++) for (let i = 0; i < seg; i++)
+    v.push(...pt(i, j), ...pt(i + 1, j + 1), ...pt(i, j + 1), ...pt(i, j), ...pt(i + 1, j), ...pt(i + 1, j + 1));
+  return v;
+}
+export const GEO = {
+  torso: latheGeo([[0, -.5], [.36, -.49], [.39, -.3], [.37, -.12], [.43, .1], [.5, .28], [.47, .4], [.3, .47], [0, .5]]),
+  limb: latheGeo([[0, -.5], [.33, -.49], [.39, -.45], [.41, -.1], [.49, .22], [.5, .42], [.4, .48], [0, .5]], 12),
+  cap: latheGeo([[.5, -.04], [.5, .06], [.47, .22], [.39, .37], [.25, .46], [0, .5]], 18),
+  skirt: latheGeo([[0, -.47], [.5, -.5], [.48, -.3], [.39, .2], [.33, .5], [0, .5]], 16),
+  skull: latheGeo([[0, -.5], [.2, -.48], [.34, -.38], [.43, -.2], [.49, .05], [.5, .2], [.44, .36], [.29, .46], [0, .5]], 18),
+  box: boxGeo(), sphere: sphereGeo(), dome: sphereGeo(14, 6, Math.PI * .52), cyl: cylGeo(), cone: cylGeo(.04, .5) };
 
 export class Node {
   constructor(geo = null, color = 0xffffff, p = [0,0,0], s = [1,1,1]) {
     this.geo = geo; this.color = rgb(color); this.p = [...p]; this.r = [0,0,0]; this.s = [...s];
-    this.children = []; this.visible = true; this.glow = 0;
+    this.children = []; this.visible = true; this.glow = 0; this.lod = false;
   }
   add(...c) { this.children.push(...c); return c[0]; }
   part(geo, color, p, s) { return this.add(new Node(geo, color, p, s)); }
@@ -94,7 +112,7 @@ export class Batch {
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
 uniform mat4 uVP,uM,uL; out vec3 vN,vC,vW; out vec4 vL;
-void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vC=aC; vL=uL*w; gl_Position=uVP*w; }`;
+void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; mat3 K=mat3(uM); vN=K*(aN/vec3(dot(K[0],K[0]),dot(K[1],K[1]),dot(K[2],K[2]))); vC=aC; vL=uL*w; gl_Position=uVP*w; }`;
 const FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN,vC,vW; in vec4 vL; out vec4 o;
@@ -108,7 +126,9 @@ void main(){
     sh=0.; for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) sh+=texture(uShadow,vec3(q.xy+vec2(i,j)/1600.,q.z-.0025));
     sh/=9.; }
   vec3 amb=mix(vec3(.38,.34,.36),vec3(.58,.62,.70),n.y*.5+.5);
+  if(uVC<.5){ toon=clamp((dot(n,ld)+.35)/1.35,0.,1.); }
   vec3 col=base*(amb+uSun*toon*sh*.6)+base*uGlow;
+  if(uVC<.5) col+=vec3(.16,.17,.2)*pow(1.-max(dot(n,normalize(uEye-vW)),0.),3.);
   float f=smoothstep(45.,95.,distance(uEye,vW));
   o=vec4(mix(col,uSky,f),uAlpha);
 }`;
@@ -190,14 +210,15 @@ export class Renderer {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
   }
   collect(node, parent, out) {
-    if (!node.visible) return;
+    if (!node.visible || (node.lod && this.far)) return;
     const m = M4.mul(parent, M4.trs(node.p, node.r, node.s));
     if (node.geo) out.push([node, m]);
     for (const c of node.children) this.collect(c, m, out);
   }
   render(floor, nodes, eye, target, focus) {
     const gl = this.gl; this.resize();
-    const list = []; for (const n of nodes) this.collect(n, this.identity, list);
+    const list = [];
+    for (const n of nodes) { this.far = Math.hypot(n.p[0] - eye[0], n.p[2] - eye[2]) > 11; this.collect(n, this.identity, list); }
     this.drawCalls = list.length;
     const light = M4.mul(M4.ortho(22, 1, 80), M4.look([focus[0] - 16, 30, focus[2] + 13.5], [focus[0], 0, focus[2]]));
     const draw = (mesh, prog, model) => { gl.uniformMatrix4fv(prog.u.uM, false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); };

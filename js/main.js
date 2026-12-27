@@ -62,6 +62,16 @@ $('#btnMenu').onclick = () => { game.save(); location.reload(); };
 const bind = (id, fn) => $(id).oninput = e => fn(e.target.type === 'checkbox' ? e.target.checked : +e.target.value);
 $('#btnRun').onclick = () => { input.runToggle = !input.runToggle; $('#btnRun').classList.toggle('on', input.runToggle); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { game.voice.stop(); input.releaseTouch?.(); input.held.clear(); } });
+// voice pickers: browsers load their voice list late, so fill again whenever it changes
+function fillVoices() {
+  for (const [sel, slot] of [['#sVoiceF', 'f'], ['#sVoiceM', 'm']]) {
+    const box = $(sel); box.length = 0; box.add(new Option('Automatic (best)', ''));
+    for (const v of game.voice.list()) box.add(new Option(`${v.name} · ${v.lang}`, v.name));
+    box.value = game.voice.prefs[slot] || ''; box.onchange = () => game.voice.choose(slot, box.value);
+  }
+}
+fillVoices(); window.speechSynthesis?.addEventListener?.('voiceschanged', fillVoices);
+$('#sTest').onclick = () => { game.voice.say(game.npc('priya'), 'Ek chhota sa task hai, bas das minute lagenge.'); game.voice.say(game.npc('rahul'), 'Sir, pichhle task ka post mortem abhi bhi chal raha hai.', true); };
 bind('#sVoice', v => { game.voice.vol = v / 100; if (!v) game.voice.stop(); });
 bind('#sMusic', v => game.audio.musicVol = v / 100);
 bind('#sSfx', v => game.audio.sfxVol = v / 100);
@@ -77,6 +87,7 @@ function frame(now) {
   if (game.started) {
     do { const s = Math.min(dt, 1 / 30); game.update(s); input.edges.clear(); dt -= s; } while (dt > .001);
   } else {
+    game.voice.update();
     for (const n of game.npcs) if (n.floor === 0) n.update(Math.min(dt, .05), game);
     input.edges.clear();
   }

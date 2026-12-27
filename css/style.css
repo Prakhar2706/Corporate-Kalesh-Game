@@ -39,6 +39,7 @@ button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px)}b
 .sheet h2{margin:4px 0 10px}.sheet>button{display:block;width:100%;margin-top:8px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border-top:1px solid #1d2b4533;padding:7px 0}
 .row small{display:block;color:#5b657d;font-size:11px}
+select{max-width:220px;font:inherit;padding:4px;border-radius:8px;border:2px solid #1d2b45}.note{font-size:11px;color:#5b657d;margin:6px 0}
 label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;font-weight:700}
 table{width:100%;text-align:left;border-collapse:collapse}td{padding:4px 6px;border-top:1px solid #1d2b4522}
 #liftPanel [data-floor].here{background:#5ce1d0}
