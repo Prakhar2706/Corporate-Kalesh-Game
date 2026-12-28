@@ -91,6 +91,8 @@ export class Game {
     n.mood = 'angry'; setTimeout(() => { if (!n.override) n.mood = ''; }, 2500);
     this.stats.kalesh = Math.min(100, this.stats.kalesh + 2); this.jobs.spill(25);
   }
+  // the player stood close through a whole gossip
+  overheard(a, b) { this.once('gossip', 40, { network: 1 }, `You overheard ${a.name} and ${b.name}. Office intel acquired. Network +1`); }
   waypoint() {
     const e = this.events.current;
     if (e && e.marker && e.floor !== null) return { floor: e.floor, x: e.marker.x, z: e.marker.z, y: 2.6 };
@@ -111,6 +113,7 @@ export class Game {
     for (const n of this.npcs) if (n.floor === this.floor) {
       const d = Math.hypot(n.x - p.x, n.z - p.z), wanted = this.events.current?.def.cast.includes(n.id) || this.jobs.job?.to === n;
       consider(d, n.seat ? 2.5 : 2.2, wanted ? 1.6 : 1, `Talk to ${n.name}`, () => this.talk(n));
+      if (d < 4 && best?.label === `Talk to ${n.name}`) best.npc = n;
     }
     for (const o of floor.objects) {
       if (o.gone || (o.when && !o.when())) continue;
@@ -239,7 +242,7 @@ export class Game {
         if (v.state !== 'walk') { const to = v.route[v.leg++ % v.route.length]; v.go(this.floors[0], to[0], to[1], () => { if (Math.hypot(v.x - 4, v.z - 11) < 1) this.npc('deepak').say('ID card dikhao!', 3); }, 1.6); v.override = 'walk'; }
         if (this.floor === 0) v.update(dt, this); else v.update(dt, { ...this, floors: this.floors, floor: this.floor, player: this.player, npcs: [] });
       }
-      this.speech();
+      this.speech(dt);
       this.lift.update(dt); this.fun.update(dt); this.missions.update(dt); this.jobs.update(dt); this.events.update(dt);
       for (const d of floor.doors) {
         const occupied = Math.hypot(this.player.x - d.x, this.player.z - d.z) < 1.4;
@@ -251,26 +254,39 @@ export class Game {
       if (this.player.speed > 1 && this.player.y <= this.player.ground + .02 && (this.stepT = (this.stepT || 0) - dt * this.player.speed) <= 0) { this.stepT = 2.1; this.audio.sfx('step'); }
     }
     this.interaction = this.findInteraction();
+    // walking up to someone: fetch what they are about to say so the voice starts with the dialogue
+    const near = this.interaction?.npc;
+    if (near && near !== this.preloaded && BANTER[near.id]) {
+      this.preloaded = near; const all = [...BANTER[near.id].lines, ...near.lines];
+      this.voice.prefetch(near, all[((this.lineNo[near.id] ?? -1) + 1) % all.length][0]);
+    }
     ui.update(this.paused ? 0 : dt);
     this.audio.music(this.stats.kalesh);
   }
-  // nearby speech bubbles are read aloud, and whoever is speaking moves their mouth
-  speech() {
-    const v = this.voice, p = this.player;
-    v.update();
+  // nearby speech bubbles are read aloud, quieter and panned by where the speaker stands; mouths follow the audio
+  speech(dt) {
+    const v = this.voice, p = this.player, yaw = this.camera.yaw;
+    v.update(dt);
+    let said = v.busy || !!this.talking;
     for (const n of this.npcs) {
-      if (n.bubble && n.bubble !== n.spoken && !v.busy && !this.talking && n.floor === this.floor && Math.hypot(n.x - p.x, n.z - p.z) < 6) { v.say(n, n.bubble); n.spoken = n.bubble; }
-      if (!n.bubble) n.spoken = '';
+      if (!n.bubble) { n.spoken = ''; continue; }
+      if (said || n.bubble === n.spoken || n.floor !== this.floor) continue;
+      const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 9) continue;
+      v.say(n, n.bubble, false, { vol: Math.max(.3, 1 - d / 11), pan: Math.max(-.8, Math.min(.8, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (d || 1))) });
+      n.spoken = n.bubble; said = true;
     }
-    const c = v.who === 'you' ? p.char : v.who?.char;
-    if (c && v.busy) c.mouth.s = [.085, .016 + Math.abs(Math.sin(performance.now() / 85) * Math.sin(performance.now() / 190)) * .065, .03];
+    const c = v.speaker === 'you' ? p.char : v.speaker?.char;
+    for (const n of this.npcs) n.char.speak = 0;
+    p.char.speak = 0;
+    if (c) c.speak = v.level;
   }
   render(dt) {
     let eye, target;
     if (!this.started) { const t = performance.now() / 9000; eye = [Math.sin(t) * 24, 17, Math.cos(t) * 12 + 22]; target = [0, 1, 0]; }
     else [eye, target] = this.camera.update(dt, this);
     const floor = this.floors[this.floor];
-    const nodes = [this.player.char.root, ...floor.props, ...this.fun.nodes(), ...this.npcs.filter(n => n.floor === this.floor).map(n => n.char.root)];
+    const nodes = [this.player.char.root, this.lift.city, ...floor.props, ...this.fun.nodes(), ...this.npcs.filter(n => n.floor === this.floor).map(n => n.char.root)];
     if (this.floor === 0) nodes.push(...this.visitors.map(v => v.char.root));
     this.renderer.render(floor.mesh, nodes, eye, target, [this.player.x, 0, this.player.z]);
   }

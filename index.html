@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Corporate Kalesh 0.6</title>
+<title>Corporate Kalesh 0.7</title>
 <link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -41,8 +41,8 @@
   <div id="wanted" class="card"></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="pad">
-    <button data-key="KeyF">🧻<small>Throw</small></button><button data-key="KeyR">🪑<small>Chair</small></button><button data-key="KeyB">💃<small>Dance</small></button>
-    <button data-key="KeyQ">🛗<small>Lift</small></button><button id="btnRun">🏃<small>Run</small></button><button data-key="Space">⤴<small>Jump</small></button>
+    <button data-key="KeyF">🧻<small>Throw</small><kbd>F</kbd></button><button data-key="KeyR">🪑<small>Chair</small><kbd>R</kbd></button><button data-key="KeyB">💃<small>Dance</small><kbd>B</kbd></button>
+    <button data-key="KeyQ">🛗<small>Lift</small><kbd>Q</kbd></button><button id="btnRun">🏃<small>Run</small><kbd>Shift</kbd></button><button data-key="Space">⤴<small>Jump</small><kbd>Space</kbd></button>
   </div>
   <div id="event" class="card"><b id="evTitle"></b><span id="evHint"></span></div>
   <div id="liftInfo" class="card"></div>
@@ -67,10 +67,7 @@
 <div class="overlay" id="settingsPanel"><div class="sheet card">
   <h2>Settings</h2>
   <label>Character voices <input type="range" id="sVoice" min="0" max="100" value="100"></label>
-  <label>Female voice <select id="sVoiceF"></select></label>
-  <label>Male voice <select id="sVoiceM"></select></label>
   <button id="sTest">🔊 Test voices</button>
-  <p class="note">Most human: Microsoft Edge (voices marked “Natural”). On Android install Hindi in Google speech services.</p>
   <label>Music <input type="range" id="sMusic" min="0" max="100" value="25"></label>
   <label>Sound effects <input type="range" id="sSfx" min="0" max="100" value="60"></label>
   <label>Mouse sensitivity <input type="range" id="sSens" min="30" max="250" value="100"></label>

@@ -24,6 +24,7 @@ export class Sound {
     if (name === 'bump') T(140, .15, 'square', v, 0, 70);
     if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => T(f, .3, 'triangle', v, i * .13));
     if (name === 'horn') { T(330, .5, 'sawtooth', v); T(415, .5, 'sawtooth', v); }
+    if (name === 'liftgo') { T(70, 1.4, 'sine', v * 1.4, 0, 55); T(140, .5, 'triangle', v * .3, .05, 110); }
   }
   // small looping office groove; gets busier with the Kalesh meter
   music(kalesh) {

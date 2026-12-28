@@ -89,7 +89,7 @@ export const GEO = {
 export class Node {
   constructor(geo = null, color = 0xffffff, p = [0,0,0], s = [1,1,1]) {
     this.geo = geo; this.color = rgb(color); this.p = [...p]; this.r = [0,0,0]; this.s = [...s];
-    this.children = []; this.visible = true; this.glow = 0; this.lod = false;
+    this.children = []; this.visible = true; this.glow = 0; this.lod = false; this.vc = false;
   }
   add(...c) { this.children.push(...c); return c[0]; }
   part(geo, color, p, s) { return this.add(new Node(geo, color, p, s)); }
@@ -128,7 +128,8 @@ void main(){
   vec3 amb=mix(vec3(.38,.34,.36),vec3(.58,.62,.70),n.y*.5+.5);
   if(uVC<.5){ toon=clamp((dot(n,ld)+.35)/1.35,0.,1.); }
   vec3 col=base*(amb+uSun*toon*sh*.6)+base*uGlow;
-  if(uVC<.5) col+=vec3(.16,.17,.2)*pow(1.-max(dot(n,normalize(uEye-vW)),0.),3.);
+  if(uVC<.5){ col+=vec3(.16,.17,.2)*pow(1.-max(dot(n,normalize(uEye-vW)),0.),3.);
+    col+=uSun*pow(max(dot(reflect(-ld,n),normalize(uEye-vW)),0.),28.)*.1*sh; }
   float f=smoothstep(45.,95.,distance(uEye,vW));
   o=vec4(mix(col,uSky,f),uAlpha);
 }`;
@@ -240,7 +241,8 @@ export class Renderer {
     gl.uniform1f(P.u.uVC, 1); gl.uniform1f(P.u.uAlpha, 1); gl.uniform1f(P.u.uGlow, 0);
     draw(floor.solid, P, this.identity);
     gl.uniform1f(P.u.uVC, 0);
-    for (const [n, m] of list) { gl.uniform3fv(P.u.uTint, n.color); gl.uniform1f(P.u.uGlow, n.glow); draw(this.meshes[n.geo], P, m); }
+    for (const [n, m] of list) { gl.uniform1f(P.u.uVC, n.vc ? 1 : 0); gl.uniform3fv(P.u.uTint, n.color); gl.uniform1f(P.u.uGlow, n.glow); draw(this.meshes[n.geo], P, m); }
+    gl.uniform1f(P.u.uVC, 0);
     gl.enable(gl.CULL_FACE); gl.useProgram(this.tex.p); gl.uniformMatrix4fv(this.tex.u.uVP, false, this.vp);
     for (const s of floor.signs) { gl.bindTexture(gl.TEXTURE_2D, s.t); gl.bindVertexArray(s.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     gl.disable(gl.CULL_FACE);

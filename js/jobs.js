@@ -1,7 +1,7 @@
 // Office delivery runs: pick up, carry without spilling, hand over before the timer ends.
 import { Node } from './engine.js';
 
-const ITEMS = [
+export const ITEMS = [
   { name: 'Adrak chai (brimming)', pick: 'coffee', color: 0xc0704d, size: [.3, .3, .3], line: 'Thandi toh nahi hui?' },
   { name: 'Samosa plate', pick: 'canteen', color: 0xd89b3c, size: [.55, .18, .4], line: 'Chutney kahan hai? ... Theek hai.' },
   { name: 'Printout: 200 pages, unstapled', pick: 'printer', color: 0xffffff, size: [.5, .35, .4], line: 'Ab soft copy bhi bhej do.' },

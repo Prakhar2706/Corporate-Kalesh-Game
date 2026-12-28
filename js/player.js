@@ -70,6 +70,9 @@ export class Player {
     if (Math.hypot(this.vx, this.vz) > .5) {
       let d = Math.atan2(this.vx, this.vz) - this.char.root.r[1]; d = Math.atan2(Math.sin(d), Math.cos(d));
       this.char.root.r[1] += d * Math.min(1, dt * 13);
+    } else if (game.talking && !game.talking.object && game.talking.x !== undefined) {
+      let d = Math.atan2(game.talking.x - x, game.talking.z - z) - this.char.root.r[1]; d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.char.root.r[1] += d * Math.min(1, dt * 8);
     }
     if (sprint && moved > 5) st.energy = Math.max(0, st.energy - 7 * dt);
     else if (!moving) st.energy = Math.min(100, st.energy + 1.6 * dt);
@@ -93,22 +96,46 @@ export class Camera {
   constructor() { this.yaw = 0; this.pitch = .42; this.dist = 6.5; this.sens = 1; this.eye = [0, 6, 10]; this.target = [0, 1, 0]; this.shake = 0; this.shot = null; this.shotT = 0; }
   rotate(dx, dy) { this.yaw -= dx * .0028 * this.sens; this.pitch = Math.max(-.05, Math.min(1.25, this.pitch + dy * .0024 * this.sens)); }
   cinematic(eye, target, secs) { this.shot = { eye, target }; this.shotT = secs; }
+  // head of a person in the world, standing or seated
+  head(n) { const c = n.char, h = c.body.s[1]; return [c.root.p[0], c.root.p[1] + (n.seat ? 1.6 : 1.86) * h, c.root.p[2]]; }
+  // Film-style dialogue framing: over the listener's shoulder onto the speaker's face; cut when the speaker changes.
+  conversation(game, floor) {
+    const p = game.player, t = game.talking, v = game.voice;
+    if (t.object) {
+      const a = p.char.root.r[1], h = this.head(p);
+      return { eye: this.collide(floor, h, [h[0] + Math.sin(a + .7) * 2.4, h[1] + .35, h[2] + Math.cos(a + .7) * 2.4]), target: [h[0], h[1] - .1, h[2]], key: 'obj' };
+    }
+    const sp = v.speaker === 'you' ? p : v.speaker?.char && v.speaker.floor === game.floor ? v.speaker : t;
+    const listener = sp === p ? t : p;
+    const s = this.head(sp), l = this.head(listener);
+    let dx = l[0] - s[0], dz = l[2] - s[2], d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+    // keep the side the camera is already on, so cuts do not cross the line
+    let side = this.side || 1;
+    const back = Math.max(.9, 1.5 - d * .15), off = .62;
+    const eye = [l[0] + dx * back + -dz * off * side, Math.max(s[1], l[1]) + .12, l[2] + dz * back + dx * off * side];
+    this.side = side;
+    return { eye: this.collide(floor, s, eye), target: [s[0], s[1] - .08, s[2]], key: sp === p ? 'you' : sp.id };
+  }
   update(dt, game) {
     const p = game.player, floor = game.floors[game.floor];
-    let target = [p.x, p.y + 1.55, p.z], eye;
-    const inCab = p.z < -16.1 && Math.abs(p.x) < 2;
+    let target = [p.x, p.y + 1.55, p.z], eye, cut = false;
+    const inCab = game.lift.inside();
     if (this.shotT > 0) { this.shotT -= dt; eye = this.shot.eye; target = this.shot.target; }
     else if (game.talking) {
-      const n = game.talking, mx = (n.x + p.x) / 2, mz = (n.z + p.z) / 2, dx = n.x - p.x, dz = n.z - p.z, l = Math.hypot(dx, dz) || 1;
-      let sx = -dz / l, sz = dx / l;
-      if (sx * Math.sin(this.yaw) + sz * Math.cos(this.yaw) < 0) { sx = -sx; sz = -sz; }
-      target = [mx, .35, mz]; eye = this.collide(floor, [mx, 1.3, mz], [mx + sx * 3.9 - dx / l * .8, 3.3, mz + sz * 3.6 - dz / l * .8]);
-    } else if (inCab) { eye = [p.x * .4, 6.4, p.z + 3.6]; target = [p.x, 1, p.z - .2]; }
+      if (!this.wasTalking) { const t = game.talking, a = Math.atan2(t.x - p.x, t.z - p.z); this.side = Math.sin(this.yaw - a) > 0 ? -1 : 1; }
+      const shot = this.conversation(game, floor); eye = shot.eye; target = shot.target;
+      cut = shot.key !== this.shotKey; this.shotKey = shot.key;
+    } else if (inCab) {
+      // inside the glass lift, looking out at the city through the back wall
+      eye = [1.55, 2.7, -16.45]; target = [-.7, 1.65 + (game.lift.state === 'travel' ? .3 : 0), -20.5];
+    }
     else {
       const c = Math.cos(this.pitch);
       eye = this.collide(floor, target, [target[0] + Math.sin(this.yaw) * c * this.dist, target[1] + Math.sin(this.pitch) * this.dist, target[2] + Math.cos(this.yaw) * c * this.dist]);
     }
-    const k = 1 - Math.exp(-(this.shotT > 0 || game.talking ? 6 : 16) * dt);
+    const k = cut ? 1 : 1 - Math.exp(-(this.shotT > 0 || game.talking ? 6 : inCab ? 10 : 16) * dt);
+    if (!game.talking && this.wasTalking) this.shotKey = null;
+    this.wasTalking = !!game.talking;
     for (let i = 0; i < 3; i++) { this.eye[i] += (eye[i] - this.eye[i]) * k; this.target[i] += (target[i] - this.target[i]) * Math.min(1, k * 1.4); }
     this.shake = Math.max(0, this.shake - dt);
     const s = this.shake * .25;

@@ -1,5 +1,7 @@
 // HUD, dialogue, panels, world labels, waypoint and minimap.
 import { FLOOR_NAMES } from './world.js';
+import { profileFor } from './cast.js';
+import { spokenLabel } from './voicekey.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -14,14 +16,28 @@ export class UI {
     document.querySelectorAll('#liftPanel [data-floor]').forEach(b => b.onclick = () => this.chooseFloor(+b.dataset.floor));
   }
   // --- dialogue ---
+  // text is one line, or beats [[who, line], ...] for a back-and-forth (who: an NPC or 'you').
+  // Subtitles follow the voice: each beat appears when its speaker starts talking.
   dialogue(npc, speaker, text, choices, limit = 0) {
     const g = this.game;
     this.close(); g.talking = npc || true; this.choices = choices; this.openedAt = performance.now();
     if (!npc) g.talking = { x: g.player.x + Math.sin(g.player.char.root.r[1]) * 1.6, z: g.player.z + Math.cos(g.player.char.root.r[1]) * 1.6, object: true };
-    $('#speaker').textContent = speaker; $('#line').textContent = text;
     this.limit = this.left = limit; $('#timer').style.display = limit ? 'block' : 'none';
-    const voiceOf = npc?.id ? npc : g.npcs.find(n => speaker.toUpperCase().startsWith(n.name.toUpperCase() + ' '));
-    if (!/CHECKLIST|BOARD|THREAD|PRINTER/.test(speaker)) g.voice.say(voiceOf || null, text, g.voice.who === 'you'); else g.voice.say(null, text);
+    const up = speaker.toUpperCase(), reading = /CHECKLIST|BOARD|THREAD|PRINTER/.test(up);
+    const voiceOf = npc?.id ? npc : reading ? null : g.npcs.slice().sort((a, b) => b.name.length - a.name.length).find(n => up.startsWith(n.name.toUpperCase() + ' ')) || profileFor(up);
+    if (/ON PHONE|ON SPEAKER/.test(up)) { g.player.emote = 'phone'; g.player.emoteT = 1e9; }
+    const beats = Array.isArray(text) ? text : [[voiceOf, text]];
+    const show = ([who, line]) => {
+      if (!g.talking) return;
+      // the header keeps the scene's title; your own words are marked in the line
+      $('#speaker').textContent = who?.name && who !== npc && who !== 'you' ? `${who.name.toUpperCase()} · ${who.role}` : speaker;
+      $('#line').textContent = who === 'you' ? `You: “${line}”` : line;
+    };
+    // a reply the player just chose is still being spoken: subtitle it, then the answer
+    const after = g.voice.who === 'you' && g.voice.busy;
+    if (after) show(['you', this.said || '']); else show(beats[0]);
+    if (!g.voice.on || g.voice.vol <= 0) $('#line').textContent = beats.map(([w, l]) => beats.length > 1 && w?.name ? `${w.name}: “${l}”` : l).join('\n');
+    beats.forEach((b, i) => g.voice.say(b[0], b[1], after || i > 0, { onstart: () => show(b) }));
     input_release(g);
     const box = $('#choices'); box.innerHTML = '';
     choices.forEach((c, i) => {
@@ -34,9 +50,15 @@ export class UI {
   }
   choose(i) {
     const c = this.choices[i]; if (!c || c.lock) return;
-    this.endDialogue(); this.game.voice.say('you', c.label); c.run && c.run();
+    this.endDialogue(); this.said = spokenLabel(c.label);
+    if (!c.silent) this.game.voice.say('you', this.said);
+    c.run && c.run();
   }
-  endDialogue() { this.game.voice.stop(); this.game.fun.roast && (this.limit = 0); $('#dialogue').classList.remove('show'); this.game.talking = null; this.choices = []; }
+  endDialogue() {
+    const g = this.game, p = g.player;
+    g.voice.stop(); g.fun.roast && (this.limit = 0); $('#dialogue').classList.remove('show'); g.talking = null; this.choices = [];
+    if (p.emote === 'phone') p.emoteT = 0;
+  }
   // --- panels ---
   open(name) {
     const g = this.game;
@@ -85,7 +107,8 @@ export class UI {
     const g = this.game, s = g.stats;
     if ((this.toastT -= dt) <= 0) $('#toast').classList.remove('show');
     if (g.talking && this.limit) {
-      this.left -= dt; $('#timer i').style.width = `${Math.max(0, this.left / this.limit * 100)}%`;
+      if (!g.voice.busy) this.left -= dt;
+      $('#timer i').style.width = `${Math.max(0, this.left / this.limit * 100)}%`;
       if (this.left <= 0) { this.limit = 0; this.endDialogue(); g.fun.next(0); }
     }
     document.body.classList.toggle('busy', !!(g.talking || this.panel));
@@ -121,7 +144,7 @@ export class UI {
     const g = this.game, p = g.player, R = g.renderer;
     for (const n of g.npcs) {
       const l = this.label(n, 'tag');
-      const d = Math.hypot(n.x - p.x, n.z - p.z), q = n.floor === g.floor && d < 13 ? R.project(n.x, (n.seat ? 2.2 : 2.55) * n.char.body.s[1], n.z) : null;
+      const d = Math.hypot(n.x - p.x, n.z - p.z), q = n.floor === g.floor && d < 13 ? R.project(n.x, (n.seat ? 1.95 : 2.3) * n.char.body.s[1], n.z) : null;
       l.style.display = q ? 'block' : 'none';
       if (!q) continue;
       l.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`;
@@ -134,7 +157,7 @@ export class UI {
     }
     // waypoint: event beats delivery beats tracked person beats mission
     const t = g.waypoint(), w = $('#way');
-    if (!t || g.talking) { w.style.display = 'none'; return; }
+    if (!t || g.talking || g.lift.inside()) { w.style.display = 'none'; return; }
     let { x, z } = t, y = t.y || 2.4, note = '';
     if (t.floor !== g.floor) { x = 0; z = -15.8; y = 2.6; note = ` · Lift to floor ${t.floor}`; }
     const d = Math.hypot(x - p.x, z - p.z);

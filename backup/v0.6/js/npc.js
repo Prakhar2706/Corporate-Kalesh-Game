@@ -1,0 +1,111 @@
+// NPC behaviour: working, walking, talking, arguing, reacting, fleeing, following.
+import { animate, makeCharacter } from './character.js';
+import { ROSTER } from './data.js';
+
+const CHATTER = {
+  work: ['Ye Excel kyun ro raha hai...', 'Reply All? Nahi nahi nahi.', '“As discussed” — kab discuss hua?', 'Deadline kal thi. Kal wala kal.', 'Jira, mujhe maaf karo.', 'Ek aur tab. Bas 47.'],
+  chat: ['Appraisal aaya?', 'Aaya. Wapas bhej diya.', 'Suna? Naya policy.', 'Kaunsa? Wo coffee wala?', 'Manager aaj khush hai.', 'Darr lag raha hai.', 'LWD kab hai tera?', 'Shhh. HR ke kaan hain.'],
+  idle: ['Chai?', 'Hmm.', 'Network slow hai.', 'Friday kab aayega?', 'Meeting thi kya?']
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+export class NPC {
+  constructor(def, floor, i) {
+    Object.assign(this, def);
+    this.char = makeCharacter(def.look); this.floors = null; this.rel = 0; this.path = []; this.state = 'idle'; this.wait = 1 + Math.random() * 6;
+    this.spotIndex = 0; this.bubble = ''; this.bubbleT = 0; this.mood = ''; this.seat = null; this.speed = 0; this.override = null;
+  }
+  get x() { return this.char.root.p[0]; }
+  get z() { return this.char.root.p[2]; }
+  place(x, z) { this.char.root.p = [x, 0, z]; }
+  say(text, secs = 3) { this.bubble = text; this.bubbleT = secs; }
+  start(floor) {
+    const s = this.spots[0];
+    if (typeof s === 'string') this.sitDown(floor.seats[s]); else { this.place(...s); this.state = 'idle'; }
+  }
+  sitDown(seat) {
+    this.seat = seat; this.place(seat.x, seat.z); this.char.root.r[1] = seat.rot;
+    this.state = /^(cafe|lounge|war|conf|meet|bean|nap|vip|bench)/.test(seat.id) ? 'relax' : 'work'; this.wait = 8 + Math.random() * 16; this.path = [];
+  }
+  standUp() { if (this.seat) { this.place(this.seat.ax, this.seat.az); this.seat = null; } }
+  // Walk somewhere, then call done(). Used by events and the mission.
+  go(floor, x, z, done, speed = 2) {
+    this.standUp(); this.path = floor.path(this.x, this.z, x, z); this.state = 'walk'; this.speed = speed; this.done = done;
+    if (!this.path.length) { this.state = 'idle'; done && done(); }
+  }
+  // Direct an NPC for a scripted moment; release() sends them back to routine.
+  direct(state, extra = {}) { this.override = state; this.state = state; Object.assign(this, extra); this.path = []; }
+  release() { this.override = null; this.mood = ''; this.state = 'idle'; this.wait = .5; this.done = null; this.path = []; }
+
+  nextSpot(floor) {
+    this.spotIndex = (this.spotIndex + 1) % this.spots.length;
+    const s = this.spots[this.spotIndex];
+    if (typeof s === 'string') { const seat = floor.seats[s]; this.go(floor, seat.ax, seat.az, () => this.sitDown(seat), 1.7); }
+    else this.go(floor, s[0], s[1], () => { this.state = 'idle'; this.wait = 4 + Math.random() * 6; }, 1.7);
+  }
+  step(dt, floor, speed) {
+    if (!this.path.length) return false;
+    const [tx, tz] = this.path[0], dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz), m = speed * dt;
+    if (d <= m) { this.place(tx, tz); this.path.shift(); } else {
+      this.place(this.x + dx / d * m, this.z + dz / d * m); this.face(tx, tz, dt);
+    }
+    return true;
+  }
+  face(x, z, dt = 1) {
+    const want = Math.atan2(x - this.x, z - this.z); let d = want - this.char.root.r[1];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.char.root.r[1] += d * Math.min(1, dt * 12);
+  }
+  update(dt, game) {
+    const floor = game.floors[this.floor], player = game.player;
+    const here = this.floor === game.floor, dist = here ? Math.hypot(player.x - this.x, player.z - this.z) : 99;
+    this.bubbleT -= dt; if (this.bubbleT <= 0) this.bubble = '';
+    let pose = 'idle', moving = 0;
+    if (game.talking === this) { this.face(player.x, player.z, dt); pose = this.seat ? 'sittalk' : 'talk'; }
+    else if (dist < 2.8 && !this.override && game.wanted(this)) { this.face(player.x, player.z, dt); pose = this.seat ? 'sit' : 'wave'; }
+    else if (this.state === 'walk') {
+      // wait politely rather than walking through the player
+      const ahead = this.path[0] && dist < .85 && (this.path[0][0] - this.x) * (player.x - this.x) + (this.path[0][1] - this.z) * (player.z - this.z) > 0;
+      if (ahead) { pose = 'surprised'; if (!this.bubble) this.say(pick(['Side please!', 'Excuse me, deadline!', 'Arre dekh ke!']), 1.5); }
+      else { this.step(dt, floor, this.speed); moving = this.speed; pose = this.override === 'walk' && this.mood === 'angry' ? 'walk' : 'walk'; }
+      if (!this.path.length) { const d = this.done; this.done = null; this.state = 'idle'; this.wait = 3; d && d(); }
+    } else if (this.state === 'flee') {
+      if (!this.path.length) {
+        for (let n = 0; n < 12; n++) {
+          const x = Math.random() * 40 - 20, z = Math.random() * 28 - 14;
+          if (floor.free(x, z)) { this.standUp(); this.path = floor.path(this.x, this.z, x, z); break; }
+        }
+      }
+      this.step(dt, floor, 4.5); moving = 4.5; pose = 'panic';
+    } else if (this.state === 'follow') {
+      if (this.floor !== game.floor && !game.lift.moving) { this.floor = game.floor; this.standUp(); this.place(player.x, Math.max(player.z, -19.4)); this.path = []; }
+      this.repath = (this.repath || 0) - dt;
+      if (dist > 1.8) {
+        const f = game.floors[this.floor];
+        if (this.repath <= 0) { this.path = f.path(this.x, this.z, player.x, player.z); this.repath = .4; }
+        this.step(dt, f, dist > 5 ? 7 : 4); moving = dist > 5 ? 7 : 4; pose = 'walk';
+      } else { this.face(player.x, player.z, dt); this.path = []; }
+    } else if (this.state === 'argue') { pose = 'argue'; if (this.foe) this.face(this.foe.x, this.foe.z, dt); }
+    else if (this.state === 'pose') { pose = this.pose; }
+    else if (this.state === 'work') { pose = 'type'; if ((this.wait -= dt) <= 0) this.nextSpot(floor); }
+    else if (this.state === 'relax') { pose = 'sit'; if ((this.wait -= dt) <= 0) this.nextSpot(floor); }
+    else if (this.state === 'chat') {
+      pose = this.chatTurn ? 'talk' : 'idle'; const m = this.mate; this.face(m.x, m.z, dt);
+      if ((this.wait -= dt) <= 0 || m.state !== 'chat') { this.state = 'idle'; this.wait = 1; }
+    } else {
+      // idle: greet, start a chat with a neighbour, or move on
+      const mate = game.npcs.find(o => o !== this && o.floor === this.floor && o.state === 'idle' && !o.override && Math.hypot(o.x - this.x, o.z - this.z) < 2.6);
+      if (mate && !this.override && Math.random() < dt * .8) {
+        Object.assign(this, { state: 'chat', mate, wait: 7, chatTurn: true }); Object.assign(mate, { state: 'chat', mate: this, wait: 7, chatTurn: false });
+        this.say(pick(CHATTER.chat)); setTimeout(() => mate.state === 'chat' && mate.say(pick(CHATTER.chat)), 2600);
+      } else if (!this.override && (this.wait -= dt) <= 0) this.nextSpot(floor);
+    }
+    if (here && !this.bubble && !this.override && Math.random() < dt * .022 && dist < 12)
+      this.say(pick(this.state === 'work' ? CHATTER.work : CHATTER.idle), 2.6);
+    animate(this.char, dt, pose, moving, this.mood);
+  }
+}
+
+export function createNPCs(floors) {
+  return ROSTER.map((d, i) => { const n = new NPC(d, null, i); n.start(floors[n.floor]); n.home = n.floor; return n; });
+}

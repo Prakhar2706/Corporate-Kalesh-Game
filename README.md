@@ -1,11 +1,23 @@
-# CORPORATE KALESH 0.6
+# CORPORATE KALESH 0.7
+
+## New in 0.7
+- Real voices: every line is pre-recorded with neural voices (Hindi, Marathi and Indian-English voices), a different voice, pitch and pace for each of the 24 coworkers, you, the canteen bhaiya and the client. No setup, works offline and on phones.
+- Speech and movement are in sync: mouths and jaws move with the loudness of the actual audio, people gesture only while they speak and nod while they listen, and subtitles appear when each line starts. Lines are preloaded as you walk up to someone, so speech starts the moment the dialogue opens.
+- Human pacing: sentences are recorded separately and joined with natural pauses (longer after a full stop or "...").
+- Film-style dialogue camera: over the listener's shoulder onto the face of whoever is talking, cutting to the next speaker; works for seated people too.
+- Fights are real two-person arguments, each in their own voice.
+- Glass lift with a city view: the skyline slides past while you ride, with a smooth start and stop.
+- Office gossip: coworkers who meet have short voiced conversations. Stand close through one to gain Network.
+- New lines for Rahul, Priya, Rohan, Vikram, Nikhil, Ashish, Simran, Deepak and Raj.
+- Adult proportions, eye movement, softer highlights on characters.
+- Desktop action bar with key hints (Throw F, Chair R, Dance B, Lift Q, Run Shift, Jump Space).
+
+### Voices
+Clips live in `voices/` (about 65 MB, loaded only as needed). After changing any dialogue run `python tools/voices.py` (needs `pip install playwright edge-tts` and internet; text goes to Microsoft's speech service once). It records only new or changed lines and removes unused clips. A line without a clip falls back to the browser's voice.
 
 ## New in 0.6
 - More natural voices: the game picks the most human voice your device has, barely changes its pitch, and gives Hindi voices Devanagari text. Choose and test voices in Settings.
 - Rebuilt characters: adult proportions, smooth bodies, proper faces, hair and hands, breathing and weight shifts.
-
-### Getting the best voices
-Voices come from your device, not from the game. Desktop: Microsoft Edge has the most natural ones (marked "Natural": Swara, Madhur, Neerja, Prabhat). Android: install the Hindi voice in Google speech services. iPhone: the browser may not offer enhanced voices.
 
 ## New in 0.5
 - Characters speak out loud (your browser's built-in voices; volume in Settings).
@@ -59,6 +71,6 @@ Progress saves in your browser (Continue Game).
 ## Not in this build
 - Missions 2–5 (Friday escalation, appraisal, production, office politics). Some of their themes appear as short incidents.
 - Stairs; the lift is the only way between floors.
-- Recorded voice acting, imported 3D models. Characters and sound are generated in code.
+- Imported 3D models. Characters and sound effects are generated in code; voices are recorded clips.
 - Camera cut-scenes, apart from dialogue framing and the lift view.
 - Three.js: this build uses its own small WebGL2 renderer, so it runs offline.

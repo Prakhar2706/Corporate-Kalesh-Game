@@ -2,11 +2,25 @@
 import { animate, makeCharacter } from './character.js';
 import { ROSTER } from './data.js';
 
-const CHATTER = {
+export const CHATTER = {
   work: ['Ye Excel kyun ro raha hai...', 'Reply All? Nahi nahi nahi.', '“As discussed” — kab discuss hua?', 'Deadline kal thi. Kal wala kal.', 'Jira, mujhe maaf karo.', 'Ek aur tab. Bas 47.'],
-  chat: ['Appraisal aaya?', 'Aaya. Wapas bhej diya.', 'Suna? Naya policy.', 'Kaunsa? Wo coffee wala?', 'Manager aaj khush hai.', 'Darr lag raha hai.', 'LWD kab hai tera?', 'Shhh. HR ke kaan hain.'],
   idle: ['Chai?', 'Hmm.', 'Network slow hai.', 'Friday kab aayega?', 'Meeting thi kya?']
 };
+// little conversations two coworkers have when they meet; the player can listen in
+export const GOSSIP = [
+  ['Suna? Ankit ka “quick sync” do ghante chala.', 'Quick toh tha. Bas lunch ke baad wala quick.'],
+  ['Appraisal ka form bhara?', 'Bhara. Strengths mein likha: survive karna.', 'Aur weakness?', 'Appraisal form.'],
+  ['Canteen wale bhaiya ne aaj samosa garam diya.', 'Jhooth. Itihaas mein aaj tak nahi hua.'],
+  ['Mera laptop phir restart ho gaya.', 'Raj ko ticket daal.', 'Daala. Usne bola restart karo.'],
+  ['Kal Friday hai na?', 'Haan. Aur release bhi Friday ko hai.', 'Matlab weekend gaya.'],
+  ['Vikram sir ne client ko phir kuch promise kiya.', 'Kya?', 'Ki hum time pe deliver karenge.', 'Bechara client.'],
+  ['HR ne naya wellness program shuru kiya.', 'Kya hai usme?', 'Ek poster. Smile karo likha hai.'],
+  ['Lift mein Director sir mile.', 'Phir?', 'Maine bola good morning. Shaam ke chaar baje.'],
+  ['WFH ka kya hua?', 'Policy aayi hai. Ghar se kaam karo, par office mein.'],
+  ['Tune hike ka letter dekha?', 'Dekha. Magnifying glass se.'],
+  ['Meeting kis baare mein thi?', 'Ye decide karne ke liye ki meeting kyun hai.'],
+  ['Teams pe green dot lagao, phir so jao.', 'Pro tip. Maine mouse jiggler bhi le liya.']
+];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 export class NPC {
@@ -90,17 +104,31 @@ export class NPC {
     else if (this.state === 'work') { pose = 'type'; if ((this.wait -= dt) <= 0) this.nextSpot(floor); }
     else if (this.state === 'relax') { pose = 'sit'; if ((this.wait -= dt) <= 0) this.nextSpot(floor); }
     else if (this.state === 'chat') {
-      pose = this.chatTurn ? 'talk' : 'idle'; const m = this.mate; this.face(m.x, m.z, dt);
-      if ((this.wait -= dt) <= 0 || m.state !== 'chat') { this.state = 'idle'; this.wait = 1; }
+      const m = this.mate; this.face(m.x, m.z, dt);
+      pose = game.voice.speaker === this ? 'talk' : 'idle';
+      const gs = this.gossip;
+      if (gs) {
+        // the next line waits until the last one has been spoken, then a short beat
+        const v = game.voice;
+        if (v.busy && (v.who === this || v.who === m)) gs.t = .35;
+        else if ((gs.t -= dt) <= 0) {
+          if (gs.i >= gs.lines.length) {
+            this.gossip = null; this.state = m.state = 'idle'; this.wait = m.wait = 2; this.chatCool = m.chatCool = performance.now() + 30000;
+            if (gs.near) game.overheard(this, m);
+          } else {
+            const sp = gs.i % 2 ? m : this; sp.say(gs.lines[gs.i++], 3.5); gs.t = 2.6;
+            gs.near = gs.near && here && dist < 7;
+          }
+        }
+      } else if (m.state !== 'chat' || m.mate !== this) { this.state = 'idle'; this.wait = 1; }
     } else {
-      // idle: greet, start a chat with a neighbour, or move on
-      const mate = game.npcs.find(o => o !== this && o.floor === this.floor && o.state === 'idle' && !o.override && Math.hypot(o.x - this.x, o.z - this.z) < 2.6);
+      // idle: start a chat with a neighbour, or move on
+      const now = performance.now(), mate = !(this.chatCool > now) && game.npcs.find(o => o !== this && o.floor === this.floor && o.state === 'idle' && !o.override && !(o.chatCool > now) && Math.hypot(o.x - this.x, o.z - this.z) < 2.6);
       if (mate && !this.override && Math.random() < dt * .8) {
-        Object.assign(this, { state: 'chat', mate, wait: 7, chatTurn: true }); Object.assign(mate, { state: 'chat', mate: this, wait: 7, chatTurn: false });
-        this.say(pick(CHATTER.chat)); setTimeout(() => mate.state === 'chat' && mate.say(pick(CHATTER.chat)), 2600);
+        Object.assign(this, { state: 'chat', mate, gossip: { lines: pick(GOSSIP), i: 0, t: .2, near: true } }); Object.assign(mate, { state: 'chat', mate: this, gossip: null });
       } else if (!this.override && (this.wait -= dt) <= 0) this.nextSpot(floor);
     }
-    if (here && !this.bubble && !this.override && Math.random() < dt * .022 && dist < 12)
+    if (here && !this.bubble && !this.override && this.state !== 'chat' && Math.random() < dt * .022 && dist < 12)
       this.say(pick(this.state === 'work' ? CHATTER.work : CHATTER.idle), 2.6);
     animate(this.char, dt, pose, moving, this.mood);
   }

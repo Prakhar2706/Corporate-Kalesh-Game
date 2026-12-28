@@ -5,7 +5,7 @@ const rnd = a => a[Math.floor(Math.random() * a.length)];
 
 // Arguments: two people walk to a spot and fight until you step in (or everyone regrets it).
 const fight = (id, title, floor, a, b, spot, lines, choices, minKalesh = 0) => ({
-  id, title, floor, cast: [a, b], minKalesh, time: 75,
+  id, title, floor, cast: [a, b], minKalesh, time: 75, lines, choices,
   start(e) {
     const g = e.game, f = g.floors[floor], [A, B] = [g.npc(a), g.npc(b)];
     e.hint = `${A.name} vs ${B.name}. Go and intervene.`; e.marker = { x: spot[0], z: spot[1] };
@@ -22,7 +22,7 @@ const fight = (id, title, floor, a, b, spot, lines, choices, minKalesh = 0) => (
     };
     e.talk = n => {
       if (n !== A && n !== B) return false;
-      g.ui.dialogue(n, title.toUpperCase(), `${A.name}: “${lines[0]}”\n${B.name}: “${lines[1]}”`, choices.map(([label, reply, fx, favour]) => ({
+      g.ui.dialogue(n, title.toUpperCase(), [[A, lines[0]], [B, lines[1]]], choices.map(([label, reply, fx, favour]) => ({
         label, run: () => {
           if (favour === 0) { A.rel += 8; B.rel -= 8; } if (favour === 1) { B.rel += 8; A.rel -= 8; }
           g.change(fx); e.finish(true, reply);
@@ -60,7 +60,7 @@ const FIGHTS = [
 
 // Timed "fix these things" incidents.
 const repair = (id, title, hint, spots, actor, shout, panic, minKalesh = 0) => ({
-  id, title, floor: 2, cast: [actor], minKalesh, time: 70,
+  id, title, floor: 2, cast: [actor], minKalesh, time: 70, shout,
   start(e) {
     const g = e.game, f = g.floors[2], A = g.npc(actor);
     e.hint = hint; e.need = spots.length; e.marker = { x: spots[0][0], z: spots[0][1] };

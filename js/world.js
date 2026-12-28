@@ -108,13 +108,17 @@ class Floor {
     for (let z = -12; z <= 12; z += 6) for (const x of [-21.97, 21.97]) {
       this.box(0x8fd3f4, x, 1.9, z, .06, 1.7, 3.6); this.box(0xffffff, x, 1.9, z, .08, 1.7, .08); this.box(0xffffff, x, 1.9, z, .08, .08, 3.6);
     }
-    // elevator cabin
+    // elevator cabin; the back is glass so the city slides past while the lift travels
     this.box(0x8b93a7, 0, -.1, -18.2, 4.4, .22, 4.4);
     this.box(0xc9a44c, 0, .02, -18.1, 3.4, .02, 3.2);
-    for (const [x, z, w, d] of [[-2.2, -18.2, .4, 4], [2.2, -18.2, .4, 4], [0, -20.2, 4.8, .4]]) {
+    for (const [x, z, w, d] of [[-2.2, -18.2, .4, 4], [2.2, -18.2, .4, 4]]) {
       this.box(0x9aa3b8, x, 1.7, z, w, 3.4, d); this.solid(x, z, w, d, 3.4, 'wall');
     }
-    this.box(0xc9a44c, 0, 1.2, -19.96, 3.6, .08, .06);
+    this.glassBatch.add('box', 0x9fd8f0, [0, 1.75, -20.2], [4, 3.3, .08]); this.solid(0, -20.2, 4.8, .4, 3.4, 'glass');
+    this.box(0x39435a, 0, .12, -20.2, 4.8, .24, .3); this.box(0x39435a, 0, 3.42, -20.2, 4.8, .2, .3);
+    for (const x of [-.7, .7]) this.box(0x5b657d, x, 1.75, -20.2, .06, 3.3, .12);
+    this.box(0xc9a44c, 0, 1.05, -20.0, 3.6, .06, .08);
+    this.box(0xf4f6fb, 0, 3.32, -18.2, 3, .04, 2.6);
     this.box(0x222a3b, 1.95, 1.4, -17.3, .08, .9, .5);
     for (let k = 0; k < 4; k++) this.ball(0xffd166, 1.9, 1.11 + k * .2, -17.3, .1);
     this.box(0x39435a, 0, 3.25, -16.2, 4.4, .4, .45);

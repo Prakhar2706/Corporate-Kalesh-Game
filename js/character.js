@@ -23,10 +23,10 @@ export function makeCharacter(look) {
   if (dupatta) { const d = torso.part('limb', dupatta, [0, .34, .14 * w], [.085, .72, .035]); d.r[2] = .62; torso.part('limb', dupatta, [-.19 * w, .34, .09], [.09, .55, .05]); }
   else { small(torso, 'box', 0x2b3040, [.07 * w, .45, .139 * w], [.012, .2, .008]); small(torso, 'box', 0xfff6df, [.07 * w, .31, .142 * w], [.07, .095, .012]); }
   if (skirt) hips.part('skirt', shade(shirt, .8), [0, -.2, 0], [.47 * w, .43, .37 * w]);
-  torso.part('cyl', skin, [0, .67, 0], [.115, .13, .11]);
+  torso.part('cyl', skin, [0, .69, 0], [.12, .17, .115]);
 
-  // head, about a sixth of body height
-  const head = torso.add(new Node(null, 0, [0, .9, 0]));
+  // head: smaller than before for adult proportions (about six heads tall)
+  const head = torso.add(new Node(null, 0, [0, .86, 0])); head.s = [.8, .8, .8];
   head.part('skull', skin, [0, 0, 0], [.37, .45, .38]);
   for (const s of [-1, 1]) { head.part('sphere', skin, [s * .186, -.015, -.005], [.045, .105, .065]); small(head, 'sphere', shade(skin, .8), [s * .2, -.015, .005], [.015, .055, .03]); }
   const nose = head.part('limb', shade(skin, .96), [0, -.03, .187], [.046, .11, .05]); nose.r[0] = -.22;
@@ -43,9 +43,9 @@ export function makeCharacter(look) {
     brows.push(head.part('box', shade(hair, 1.1), [s * .076, .072, .186], [.07, fem ? .011 : .017, .016]));
     if (fem) small(head, 'sphere', shade(skin, 1.04), [s * .105, -.055, .14], [.06, .035, .02]);
   }
-  const mouth = head.part('sphere', 0x5e2228, [0, -.122, .172], [.085, .018, .03]);
-  small(head, 'sphere', fem ? 0xb8434f : shade(skin, .82), [0, -.11, .171], [.082, .016, .03]);
-  small(head, 'sphere', fem ? 0xc4525c : shade(skin, .9), [0, -.139, .167], [.07, .02, .028]);
+  const mouth = head.part('sphere', 0x5e2228, [0, -.122, .17], [.085, .018, .02]);
+  small(head, 'sphere', fem ? 0xa8565c : shade(skin, .82), [0, -.111, .17], [.07, .012, .02]);
+  small(head, 'sphere', fem ? 0xb0616a : shade(skin, .9), [0, -.136, .167], [.062, .015, .02]);
   if (beard) {
     head.part('sphere', hair, [0, -.165, .09], [.27, .15, .22]); head.part('sphere', hair, [0, -.098, .178], [.12, .025, .03]);
     for (const s of [-1, 1]) head.part('sphere', hair, [s * .145, -.085, .07], [.07, .17, .13]);
@@ -96,7 +96,7 @@ export function makeCharacter(look) {
     small(k, 'box', 0x0f0d0c, [0, -.475, .05], [.125, .025, .25]);
     legs.push([l, k]);
   }
-  return { root, body, hips, torso, head, eyes, brows, mouth, arms, legs, t: Math.random() * 10, walk: 0 };
+  return { root, body, hips, torso, head, eyes, brows, mouth, arms, legs, t: Math.random() * 10, walk: 0, speak: 0, gest: 0, saccT: 0, gaze: [0, 0] };
 }
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -124,10 +124,15 @@ export function animate(c, dt, pose, speed = 0, mood = '') {
     hipY = .68; L[0] = L[1] = -1.55; K[0] = K[1] = 1.55;
     if (pose === 'type') { A[0] = [-.5, 0, .1]; A[1] = [-.5, 0, -.1]; E[0] = -1.1 + Math.sin(t * 13) * .09; E[1] = -1.1 + Math.cos(t * 11) * .09; headX = .12; }
     else { A[0][0] = A[1][0] = -.35; E[0] = E[1] = -.8; headY = Math.sin(t * .6) * .35; }
-    if (pose === 'sittalk') { E[1] = -1.4 + Math.sin(t * 4) * .35; mh = .03 + Math.abs(Math.sin(t * 11)) * .09; }
+    if (pose === 'sittalk') { c.gest = lerp(c.gest, c.speak > .04 ? 1 : 0, Math.min(1, dt * 4)); E[1] = -.8 - c.gest * (.6 + Math.sin(t * 4) * .35); headY = 0; }
   } else if (pose === 'talk') {
-    A[1][0] = -.45 + Math.sin(t * 2.7) * .25; E[1] = -1.2 + Math.sin(t * 4.1) * .4; E[0] = -.4;
-    headX = Math.sin(t * 3) * .07; mh = .03 + Math.abs(Math.sin(t * 11)) * .1;
+    // gesture while the voice is actually playing; listen (small nods) while the other person talks
+    c.gest = lerp(c.gest, c.speak > .04 ? 1 : 0, Math.min(1, dt * 4));
+    const g = c.gest, e = .35 + c.speak;
+    A[1] = [-.2 - g * (.35 + Math.sin(t * 2.7) * .25 * e), 0, -.08 - g * .1]; E[1] = -.25 - g * (.95 + Math.sin(t * 4.1) * .4 * e);
+    A[0] = [-g * (.15 + Math.sin(t * 2.1 + 1) * .15 * e), 0, .08 + g * .08]; E[0] = -.2 - g * .4;
+    headX = g ? Math.sin(t * 3) * .05 * e : Math.max(0, Math.sin(t * 2.2)) * .07; headZ = (1 - g) * .06;
+    bodyY = Math.sin(t * 1.9) * .006;
   } else if (pose === 'argue' || pose === 'angry') {
     A[0] = [-1.1 + Math.sin(t * 8) * .6, 0, -.35]; A[1] = [-1.0 + Math.cos(t * 7) * .7, 0, .35]; E[0] = E[1] = -.9 + Math.sin(t * 9) * .4;
     lean = .14; headY = Math.sin(t * 9) * .18; brow = .45; browY = .125; mw = .17; mh = .05 + Math.abs(Math.sin(t * 13)) * .13;
@@ -145,6 +150,8 @@ export function animate(c, dt, pose, speed = 0, mood = '') {
     bodyY = Math.abs(s) * .12; headZ = s * .2; L[0] = Math.max(0, s) * -.5; L[1] = Math.max(0, -s) * -.5; K[0] = Math.max(0, s); K[1] = Math.max(0, -s); mw = .2; mh = .1;
   } else if (pose === 'wave') {
     A[1] = [0, 0, 2.5 + Math.sin(t * 8) * .35]; mw = .18; mh = .07;
+  } else if (pose === 'phone') {
+    A[1] = [-.35, 0, -.15]; E[1] = -2.55; headZ = -.12; headY = Math.sin(t * .7) * .15; A[0][0] = Math.sin(t * .9) * .04;
   } else {
     // breathing, a slow weight shift and unhurried glances
     bodyY = Math.sin(t * 1.9) * .007; headY = Math.sin(t * .43) * .3 * Math.sin(t * .17 + 1); headX = Math.sin(t * .31) * .05;
@@ -153,7 +160,16 @@ export function animate(c, dt, pose, speed = 0, mood = '') {
   if (mood === 'angry') { brow = .45; browY = .125; }
   if (mood === 'happy' && mh < .06) { mw = .2; mh = .06; }
   if (mood === 'sad') { brow = -.35; headZ = .08; }
-  if (Math.sin(t * 1.1) > .985) eye = .1;
+  if (Math.sin(t * 1.1) > .985 || (c.blinkT > t && c.blinkT - t < .12)) eye = .1;
+  // eyes: small saccades between points of interest, with a blink now and then on a gaze shift
+  if (t > c.saccT) {
+    c.saccT = t + .5 + Math.random() * 1.8; const talk = pose === 'talk' || pose === 'sittalk';
+    c.gaze = [(Math.random() - .5) * (talk ? .1 : .3), (Math.random() - .5) * (talk ? .18 : .5)];
+    if (Math.random() < .2) c.blinkT = t + .12;
+  }
+  c.eyes.forEach(e => { e.r[0] = lerp(e.r[0], c.gaze[0], k); e.r[1] = lerp(e.r[1], c.gaze[1], k); });
+  // mouth and brows follow the loudness of the real voice
+  if (c.speak > .01) { mh = Math.max(mh, .025 + c.speak * .12); mw = .13 + c.speak * .04; browY += c.speak * .035; }
   c.hips.p[1] = lerp(c.hips.p[1], hipY + bodyY, k);
   c.torso.r[0] = lerp(c.torso.r[0], lean, k);
   c.torso.r[1] = moving(pose) ? Math.sin(c.walk) * .09 : 0;
@@ -162,6 +178,6 @@ export function animate(c, dt, pose, speed = 0, mood = '') {
   c.arms.forEach(([a, f], i) => { for (let j = 0; j < 3; j++) a.r[j] = lerp(a.r[j], A[i][j], k); f.r[0] = lerp(f.r[0], E[i], k); });
   c.legs.forEach(([l, s], i) => { l.r[0] = lerp(l.r[0], L[i], k); s.r[0] = lerp(s.r[0], K[i], k); });
   c.brows.forEach((b, i) => { b.r[2] = lerp(b.r[2], (i ? 1 : -1) * brow, k); b.p[1] = lerp(b.p[1], .072 + (browY - .15) * .55, k); });
-  c.mouth.s = [mw * .6, mh * .55 + .004, .03];
+  c.mouth.s = [mw * .6, mh * .55 + .004, .02];
   c.eyes.forEach(e => e.s[1] = eye);
 }

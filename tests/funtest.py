@@ -20,18 +20,26 @@ with sync_playwright() as pw:
     def key(k): pg.keyboard.down(k); w(150); pg.keyboard.up(k); w(400)
     def near(i,d=1.3):
         J(f"(()=>{{const g=__game,n=g.npc('{i}');for(const m of g.npcs){{m.release();m.direct('pose',{{pose:'idle'}});if(m!==n)m.floor=9;}}n.floor=1;g.floor=1;n.seat=null;n.place(0,-4);n.direct('pose',{{pose:'idle'}});g.player.place(0,-4+{d},Math.PI);g.camera.snap(g)}})()"); w()
-    near('riya'); J("__said.length=0"); key('e'); said=J("__said")
-    check('NPC line is spoken with a female voice',said and said[0][1]=='Heera Female',str(said[:1]))
-    key('1'); said=J("__said"); check('player reply and comeback are spoken',len(said)>=2,str(len(said)))
+    clips=[]; pg.on('request',lambda r: '/voices/' in r.url and r.url.endswith('.mp3') and clips.append(r.url.split('/voices/')[1]))
+    J("window.__sp=[];window.__lvl=0;setInterval(()=>{const v=__game.voice,s=v.speaker==='you'?'you':v.speaker&&v.speaker.id;if(s&&__sp[__sp.length-1]!==s)__sp.push(s);__lvl=Math.max(__lvl,__game.npc('riya').char.speak)},30)")
+    near('riya'); J("__said.length=0"); key('e'); w(2500)
+    check('NPC line plays her own recorded voice',any(c.startswith('riya/') for c in clips) and J("__sp")[:1]==['riya'],str(J("__sp")))
+    check('mouth follows the audio',J("__lvl")>.2,str(J("__lvl")))
+    check('no browser speech for recorded lines',J("__said.length")==0,str(J("__said")))
+    key('1'); w(7000); sp=J("__sp")
+    check('player reply, then her comeback, in order',sp[1:3]==['you','riya'] and any(c.startswith('you/') for c in clips),str(sp))
     goodbye=pg.locator('#choices button').first.inner_text(); key('Escape')
-    voices=J("""(async()=>{const {Voice}=await import('./js/voice.js');const said=[];
-      const list=[{name:'Microsoft Heera - English (India)',lang:'en-IN'},{name:'Microsoft Swara Online (Natural) - Hindi (India)',lang:'hi-IN'},{name:'Microsoft Madhur Online (Natural) - Hindi (India)',lang:'hi-IN'}];
-      const v=new Voice({tone(){}});v.prefs={};v.synth={getVoices:()=>list,cancel(){},speak:u=>said.push([u.text,u.voice.name,u.pitch])};
-      v.say({id:'riya'},'Arre yaar, client call hai.');v.say({id:'rahul'},'Arre yaar, client call hai.');v.choose('f',list[0].name);v.say({id:'riya'},'Arre yaar, client call hai.');v.choose('f','');return said})()""")
-    check('natural voices are preferred, by gender',voices[0][1].startswith('Microsoft Swara') and voices[1][1].startswith('Microsoft Madhur'),str([x[1] for x in voices]))
-    check('Hindi voice gets Devanagari, English words stay',voices[0][0]=='अरे यार, client call है.',voices[0][0])
-    check('chosen voice wins and reads Latin text',voices[2][1].startswith('Microsoft Heera') and voices[2][0].startswith('Arre'),str(voices[2]))
-    check('pitch stays near natural',all(.9<x[2]<1.1 for x in voices),str([x[2] for x in voices]))
+    cast=J("""(async()=>{const {CAST,FEMALE,NPC_IDS}=await import('./js/cast.js');const ids=__game.npcs.map(n=>n.id);
+      const fem=v=>/Swara|Aarohi|Neerja|Ava|Emma/.test(v);return {missing:ids.filter(i=>!CAST[i]),wrong:ids.filter(i=>fem(CAST[i].voice)!==FEMALE.has(i)),
+      same:ids.length+1-new Set([...ids,'you'].map(i=>[CAST[i].voice,CAST[i].pitch,CAST[i].rate].join())).size}})()""")
+    check('every coworker has a voice of their gender, none identical',not cast['missing'] and not cast['wrong'] and cast['same']==0,str(cast))
+    bad=J("""(async()=>{const m=await (await fetch('voices/manifest.json')).json();let bad=0;for(let i=0;i<m.clips.length;i+=50)bad+=(await Promise.all(m.clips.slice(i,i+50).map(k=>fetch('voices/'+k+'.mp3',{method:'HEAD'}).then(x=>x.ok,()=>false)))).filter(x=>!x).length;return [m.clips.length,bad]})()""")
+    check('every clip in the manifest exists',bad[0]>4000 and bad[1]==0,str(bad))
+    J("__said.length=0;__game.voice.say(__game.npc('riya'),'Ye line kabhi record nahi hui thi.')"); w(1200)
+    check('unrecorded line falls back to the browser voice',J("__said.length")>0,str(J("__said")))
+    J("__game.voice.stop()")
+    hi=J("(async()=>{const {devanagari}=await import('./js/hindi.js');return devanagari('Arre yaar, client call hai.')})()")
+    check('Hindi voices get Devanagari, English words stay',hi=='अरे यार, client call है.',hi)
     byes=set()
     for i in J("__game.npcs.map(n=>n.id)"):
         near(i); J(f"__game.talk(__game.npc('{i}'))"); w(350); key('1')
@@ -42,7 +50,7 @@ with sync_playwright() as pw:
     timer=pg.is_visible('#timer')
     for r in range(3): key('1')
     check('roast battle: three timed rounds then a result',timer and 'RESULT' in pg.inner_text('#speaker'),pg.inner_text('#speaker')); key('1')
-    near('karan'); J("__game.fun.roastBattle(__game.npc('karan'))"); w(14000)
+    near('karan'); J("__game.fun.roastBattle(__game.npc('karan'))"); pg.wait_for_function("!__game.voice.busy",timeout=20000); w(16000)  # the clock waits while the attack is spoken
     check('roast battle: running out of time moves on','2/3' in pg.inner_text('#speaker'),pg.inner_text('#speaker')); J("__game.ui.endDialogue();__game.fun.roast=null")
     near('karan',3); k=J("__game.stats.kalesh"); key('f'); w(900)
     check('paper ball hits, coworker reacts',J("__game.stats.kalesh")>k and J("__game.fun.heat")>0,J("__game.npc('karan').bubble"))
